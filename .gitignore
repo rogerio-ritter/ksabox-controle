@@ -1,4 +1,6 @@
 .env
+/orcamento/modo-teste.local.php
+/orcamento/vendor/
 *.log
 tmp/
 uploads/

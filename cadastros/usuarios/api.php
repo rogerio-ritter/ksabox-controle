@@ -24,13 +24,17 @@ if ($method === 'POST') {
     $nome  = trim($input['nome'] ?? '');
     $email = trim($input['email'] ?? '');
     $senha = $input['senha'] ?? '';
-    $tipo  = in_array($input['tipo'] ?? 'administrador', ['administrador','colaborador']) ? $input['tipo'] : 'administrador';
-    $tema  = in_array($input['tema'] ?? 'claro', ['claro','escuro']) ? $input['tema'] : 'claro';
+    $tipo  = $input['tipo'] ?? 'administrador';
+    $tema  = $input['tema'] ?? 'claro';
+    if (!in_array($tema, ['claro', 'escuro'], true)) $tema = 'claro';
     $ativo = isset($input['ativo']) ? (int)$input['ativo'] : 1;
 
     if (!$nome)  jsonResponse(['success' => false, 'message' => 'Nome é obrigatório.'], 422);
     if (!$email) jsonResponse(['success' => false, 'message' => 'E-mail é obrigatório.'], 422);
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) jsonResponse(['success' => false, 'message' => 'E-mail inválido.'], 422);
+    if (!in_array($tipo, ['administrador', 'colaborador', 'comercial'], true)) {
+        jsonResponse(['success' => false, 'message' => 'Selecione um perfil de usuário válido.'], 422);
+    }
 
     try {
         if ($id) {

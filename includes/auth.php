@@ -15,22 +15,71 @@ if (session_status() === PHP_SESSION_NONE) {
  * Redireciona para login.php caso contrário.
  */
 function requireLogin(): void {
-    if (empty($_SESSION['user']['id'])) {
+    if (!validarSessaoUsuario()) {
         header('Location: ' . APP_URL . '/login.php');
         exit;
     }
+    if (isComercial()) {
+        if (str_ends_with($_SERVER['SCRIPT_FILENAME'] ?? '', 'api.php')
+            || str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json')) {
+            http_response_code(403);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['success' => false, 'message' => 'Use a área de orçamento comercial.']);
+            exit;
+        }
+        header('Location: ' . urlInicioUsuario());
+        exit;
+    }
+}
+
+function validarSessaoUsuario(): bool {
+    if (!isLoggedIn()) return false;
+    $stmt = db()->prepare('SELECT tipo FROM usuarios WHERE id = ? AND ativo = 1');
+    $stmt->execute([$_SESSION['user']['id']]);
+    $tipo = $stmt->fetchColumn();
+    if ($tipo === false) {
+        unset($_SESSION['user']);
+        return false;
+    }
+    $_SESSION['user']['tipo'] = $tipo;
+    return true;
+}
+
+function isComercial(): bool {
+    return ($_SESSION['user']['tipo'] ?? '') === 'comercial';
+}
+
+function urlInicioUsuario(): string {
+    return APP_URL . (isComercial() ? '/orcamento-comercial/' : '/dashboard.php');
+}
+
+function requireComercial(bool $json = false): int {
+    $autenticado = validarSessaoUsuario();
+    if ($autenticado && isComercial()) return (int) $_SESSION['user']['id'];
+    if ($json) {
+        http_response_code($autenticado ? 403 : 401);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['success' => false, 'message' => 'Entre com um usuário comercial para continuar.']);
+        exit;
+    }
+    if ($autenticado) {
+        http_response_code(403);
+        exit('Esta área é restrita aos usuários comerciais.');
+    }
+    header('Location: ' . APP_URL . '/orcamento-comercial/login.php');
+    exit;
 }
 
 /**
  * Tenta autenticar o usuário com email e senha.
  * Retorna array com dados do usuário ou false em caso de falha.
  */
-function login(string $email, string $senha): array|false {
+function login(string $email, string $senha, ?string $perfil = null): array|false {
     $stmt = db()->prepare("SELECT id, nome, email, senha, tema, tipo FROM usuarios WHERE email = ? AND ativo = 1 LIMIT 1");
     $stmt->execute([trim($email)]);
     $user = $stmt->fetch();
 
-    if ($user && password_verify($senha, $user['senha'])) {
+    if ($user && password_verify($senha, $user['senha']) && ($perfil === null || $user['tipo'] === $perfil)) {
         unset($user['senha']);
         $_SESSION['user'] = $user;
         session_regenerate_id(true);

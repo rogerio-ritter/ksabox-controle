@@ -82,6 +82,7 @@ require_once __DIR__ . '/../../layout/header.php';
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Tipo de Usuário <span class="text-red-500">*</span></label>
                 <select id="f-tipo" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm bg-white dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
                     <option value="administrador">Administrador (acesso total)</option>
+                    <option value="comercial">Comercial (apenas orçamento comercial)</option>
                     <option value="colaborador">Colaborador (sem custo, formação de preço e usuários)</option>
                 </select>
             </div>
@@ -139,7 +140,7 @@ function loadData(q = '') {
                     <td class="px-4 py-3 text-gray-600 dark:text-gray-400">${esc(r.email)}</td>
                     <td class="px-4 py-3 text-center">
                         <span class="px-2 py-0.5 rounded-full text-xs font-medium ${r.tipo==='administrador'?'bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300':'bg-sky-100 text-sky-700 dark:bg-sky-900 dark:text-sky-300'}">
-                            <i class="fas ${r.tipo==='administrador'?'fa-user-shield':'fa-user'} mr-1"></i>${r.tipo==='administrador'?'Administrador':'Colaborador'}
+                            <i class="fas ${r.tipo==='administrador'?'fa-user-shield':'fa-user'} mr-1"></i>${({administrador:'Administrador',colaborador:'Colaborador',comercial:'Comercial'})[r.tipo] ?? ''}
                         </span>
                     </td>
                     <td class="px-4 py-3 text-center">

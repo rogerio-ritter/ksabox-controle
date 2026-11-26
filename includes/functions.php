@@ -93,9 +93,11 @@ function parseMoney(string $value): float {
 function gerarNumeroOrcamento(): string {
     $hoje = date('Ymd');
     $stmt = db()->prepare(
-        "SELECT COUNT(*) FROM orcamentos WHERE numero LIKE ?"
+        "SELECT COALESCE(MAX(CAST(SUBSTRING_INDEX(numero, '-', -1) AS UNSIGNED)), 0)
+         FROM orcamentos
+         WHERE numero LIKE ?"
     );
     $stmt->execute(["ORC-$hoje-%"]);
-    $count = (int)$stmt->fetchColumn();
-    return sprintf('ORC-%s-%03d', $hoje, $count + 1);
+    $ultimo = (int)$stmt->fetchColumn();
+    return sprintf('ORC-%s-%03d', $hoje, $ultimo + 1);
 }

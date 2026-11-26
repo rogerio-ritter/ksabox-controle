@@ -84,6 +84,78 @@ if ($method === 'GET') {
     jsonResponse(['success' => true, 'data' => $stmt->fetchAll()]);
 }
 
+/* ──────────────────── POST: duplicar orçamento ─────────────── */
+if ($method === 'POST' && ($_GET['action'] ?? '') === 'duplicar') {
+    if (!$id) jsonResponse(['success' => false, 'message' => 'ID inválido.'], 400);
+
+    $pdo = db();
+    try {
+        $pdo->beginTransaction();
+        $stmt = $pdo->prepare("SELECT * FROM orcamentos WHERE id=?");
+        $stmt->execute([$id]);
+        $orc = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$orc) {
+            $pdo->rollBack();
+            jsonResponse(['success' => false, 'message' => 'Orçamento não encontrado.'], 404);
+        }
+
+        $novoNumero = gerarNumeroOrcamento();
+        $campos = [
+            'numero', 'cliente_id', 'tabela_preco_id', 'data_criacao', 'validade', 'status',
+            'observacoes', 'subtotal_material', 'subtotal_servico', 'subtotal', 'total_ipi',
+            'tipo_desconto', 'desconto_valor', 'desconto_percentual', 'total_geral',
+            'prazo_entrega', 'condicao_pagamento', 'condicao_entrega', 'condicoes_gerais'
+        ];
+        $vals = [];
+        foreach ($campos as $campo) {
+            $vals[] = $campo === 'numero' ? $novoNumero : $orc[$campo];
+        }
+
+        $holders = implode(',', array_fill(0, count($campos), '?'));
+        $pdo->prepare("INSERT INTO orcamentos (" . implode(',', $campos) . ") VALUES ($holders)")
+            ->execute($vals);
+        $novoId = (int)$pdo->lastInsertId();
+
+        $itens = $pdo->prepare("
+            SELECT produto_id, quantidade, valor_unitario, perc_desconto, perc_material, perc_margem_liquida
+            FROM orcamento_itens
+            WHERE orcamento_id=?
+            ORDER BY id
+        ");
+        $itens->execute([$id]);
+
+        $insItem = $pdo->prepare("
+            INSERT INTO orcamento_itens
+            (orcamento_id, produto_id, quantidade, valor_unitario, perc_desconto, perc_material, perc_margem_liquida)
+            VALUES (?,?,?,?,?,?,?)
+        ");
+        foreach ($itens->fetchAll(PDO::FETCH_ASSOC) as $item) {
+            $insItem->execute([
+                $novoId,
+                $item['produto_id'],
+                $item['quantidade'],
+                $item['valor_unitario'],
+                $item['perc_desconto'],
+                $item['perc_material'],
+                $item['perc_margem_liquida'],
+            ]);
+        }
+
+        $pdo->commit();
+        jsonResponse([
+            'success' => true,
+            'id' => $novoId,
+            'numero' => $novoNumero,
+            'message' => "Orçamento duplicado como $novoNumero."
+        ]);
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        jsonResponse(['success' => false, 'message' => 'Erro ao duplicar: ' . $e->getMessage()], 500);
+    }
+}
+
 /* ──────────────────── POST: alterar status ────────────────── */
 if ($method === 'POST' && ($_GET['action'] ?? '') === 'status') {
     $novo   = trim($input['status'] ?? '');

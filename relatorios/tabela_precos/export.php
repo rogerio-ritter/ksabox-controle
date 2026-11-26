@@ -15,6 +15,8 @@ $format   = trim($_GET['format']   ?? 'json');
 $q        = '%' . trim($_GET['q']        ?? '') . '%';
 $cat      = (int)($_GET['cat']      ?? 0);
 $tabelaId = (int)($_GET['tabela_id'] ?? 0);
+$produtosParam = trim($_GET['produtos'] ?? '');
+$produtosIds = $produtosParam !== '' ? array_map('intval', explode(',', $produtosParam)) : [];
 
 /* ── Tabelas ativas ──────────────────────────────────────────── */
 $tabelas = db()->query(
@@ -36,6 +38,10 @@ $sql = "
 ";
 $params = [$q, $q];
 if ($cat) { $sql .= ' AND p.categoria_id = ?'; $params[] = $cat; }
+if ($produtosIds) {
+    $sql .= ' AND fp.produto_id IN (' . implode(',', array_fill(0, count($produtosIds), '?')) . ')';
+    array_push($params, ...$produtosIds);
+}
 $sql .= ' ORDER BY p.nome';
 
 $stmt = db()->prepare($sql);
@@ -73,6 +79,8 @@ if ($format === 'json') {
     ]);
 }
 
+$tabelasExibir = $tabelaAtiva ? [$tabelaAtiva] : $tabelas;
+
 /* ── XLS ────────────────────────────────────────────────────── */
 if ($format === 'xls') {
     $filename = 'relatorio_tabela_precos_' . date('Ymd_His') . '.xls';
@@ -84,11 +92,9 @@ if ($format === 'xls') {
     echo '<table border="1">';
     echo '<tr style="background:#f0f0f0;font-weight:bold;">';
     echo '<th>Produto</th><th>Categoria</th><th>Unid.</th>';
-    echo '<th>Custo Unit.</th><th>Preço Base</th><th>Margem %</th>';
 
-    $tabelasExibir = $tabelaId ? [$tabelaAtiva] : $tabelas;
     foreach ($tabelasExibir as $t) {
-        echo '<th>' . h($t['nome']) . ' (×' . number_format((float)$t['multiplicador'],2,',','.') . ')</th>';
+        echo '<th>' . h($t['nome']) . '</th>';
     }
     echo '</tr>';
 
@@ -97,9 +103,6 @@ if ($format === 'xls') {
         echo '<td>' . h($p['produto_nome']) . '</td>';
         echo '<td>' . h($p['categoria_nome'] ?? '—') . '</td>';
         echo '<td>' . h($p['unidade_sigla']) . '</td>';
-        echo '<td>' . ($p['custo_unitario'] !== null ? moneyBr($p['custo_unitario']) : '—') . '</td>';
-        echo '<td>' . moneyBr($p['valor_venda']) . '</td>';
-        echo '<td>' . number_format((float)$p['perc_margem_liquida'], 2, ',', '.') . '%</td>';
         foreach ($tabelasExibir as $t) {
             echo '<td>' . moneyBr($p['precos'][$t['id']]) . '</td>';
         }
@@ -117,7 +120,6 @@ if ($format === 'pdf') {
         $st->execute([$cat]);
         $catNome = $st->fetchColumn() ?: '';
     }
-    $tabelasExibir = $tabelaId ? [$tabelaAtiva] : $tabelas;
     $tabelaLabel   = $tabelaAtiva ? h($tabelaAtiva['nome']) : 'Todas as tabelas';
 ?>
 <!DOCTYPE html>
@@ -143,13 +145,10 @@ if ($format === 'pdf') {
         tr:nth-child(even) td { background: #fafafa; }
         .r { text-align: right; }
         .c { text-align: center; }
-        .margem-high { color: #16a34a; font-weight: bold; }
-        .margem-mid  { color: #d97706; font-weight: bold; }
-        .margem-low  { color: #dc2626; font-weight: bold; }
         @media print {
             .action-bar { display: none !important; }
             body { padding: 0; }
-            @page { size: A4 landscape; margin: 12mm; }
+            @page { size: A4 portrait; margin: 15mm; }
         }
     </style>
 </head>
@@ -158,8 +157,8 @@ if ($format === 'pdf') {
         <button class="btn-print" onclick="window.print()">🖨️ Imprimir / Salvar PDF</button>
         <button class="btn-close"  onclick="window.close()">✕ Fechar</button>
     </div>
-
-    <h1>Relatório de Tabela de Preços</h1>
+    <img width="155" height="40" src="<?= h(APP_URL) ?>/assets/img/logo-orc.svg" alt="Ksabox">
+    <h1>Relatório de Tabela de Preços - Ksabox</h1>
     <p class="sub">
         Gerado em: <?= date('d/m/Y \à\s H:i') ?>
         &nbsp;·&nbsp; Tabela: <?= $tabelaLabel ?>
@@ -184,26 +183,17 @@ if ($format === 'pdf') {
                 <th>Produto</th>
                 <th>Categoria</th>
                 <th class="c">Unid.</th>
-                <th class="r">Custo Unit.</th>
-                <th class="r">Preço Base</th>
-                <th class="r">Margem %</th>
                 <?php foreach ($tabelasExibir as $t): ?>
-                <th class="r"><?= h($t['nome']) ?> <span style="font-weight:normal;color:#6b7280;">(×<?= number_format((float)$t['multiplicador'],2,',','.') ?>)</span></th>
+                <th class="r"><?= h($t['nome']) ?> </th>
                 <?php endforeach; ?>
             </tr>
         </thead>
         <tbody>
-        <?php foreach ($produtos as $p):
-            $m = (float)$p['perc_margem_liquida'];
-            $mCls = $m >= 15 ? 'margem-high' : ($m >= 5 ? 'margem-mid' : 'margem-low');
-        ?>
+        <?php foreach ($produtos as $p): ?>
             <tr>
                 <td><?= h($p['produto_nome']) ?></td>
                 <td><?= h($p['categoria_nome'] ?? '—') ?></td>
                 <td class="c" style="font-family:monospace;font-size:10px;"><?= h($p['unidade_sigla']) ?></td>
-                <td class="r"><?= $p['custo_unitario'] !== null ? moneyBr($p['custo_unitario']) : '<span style="color:#9ca3af">sem custo</span>' ?></td>
-                <td class="r" style="font-weight:bold;"><?= moneyBr($p['valor_venda']) ?></td>
-                <td class="r <?= $mCls ?>"><?= number_format($m, 2, ',', '.') ?>%</td>
                 <?php foreach ($tabelasExibir as $t): ?>
                 <td class="r" style="font-weight:bold; color:#1d4ed8;"><?= moneyBr($p['precos'][$t['id']]) ?></td>
                 <?php endforeach; ?>

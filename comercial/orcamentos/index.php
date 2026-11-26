@@ -51,7 +51,7 @@ require_once __DIR__ . '/../../layout/header.php';
                     <th class="px-4 py-3 font-medium text-gray-500 dark:text-gray-400 w-28 text-center">Validade</th>
                     <th class="px-4 py-3 font-medium text-gray-500 dark:text-gray-400 text-right">Total Geral</th>
                     <th class="px-4 py-3 font-medium text-gray-500 dark:text-gray-400 w-32 text-center">Status</th>
-                    <th class="px-4 py-3 font-medium text-gray-500 dark:text-gray-400 w-32 text-right">Ações</th>
+                    <th class="px-4 py-3 font-medium text-gray-500 dark:text-gray-400 w-40 text-right">Ações</th>
                 </tr>
             </thead>
             <tbody id="table-body">
@@ -146,6 +146,8 @@ function loadData() {
                             <i class="fas fa-edit"></i></a>
                         <a href="pdf.php?id=${r.id}" target="_blank" class="text-green-500 hover:text-green-700" title="PDF">
                             <i class="fas fa-file-pdf"></i></a>
+                        <button data-numero="${esc(r.numero)}" onclick="duplicar(${r.id},this.dataset.numero)" class="text-purple-500 hover:text-purple-700" title="Duplicar">
+                            <i class="fas fa-copy"></i></button>
                         <button onclick="excluir(${r.id},'${esc(r.numero)}')" class="text-red-400 hover:text-red-600" title="Excluir">
                             <i class="fas fa-trash"></i></button>
                     </td>
@@ -191,6 +193,19 @@ function excluir(id, numero) {
         const res  = await fetch(`api.php?id=${id}`, { method: 'DELETE' });
         const data = await res.json();
         data.success ? (showToast(data.message), loadData()) : showToast(data.message, 'error');
+    });
+}
+
+function duplicar(id, numero) {
+    confirmDialog('Duplicar Orçamento', `Criar uma cópia do orçamento "${numero}" com um novo número?`, async () => {
+        const res  = await fetch(`api.php?action=duplicar&id=${id}`, { method: 'POST' });
+        const data = await res.json();
+        if (data.success) {
+            showToast(data.message);
+            loadData();
+        } else {
+            showToast(data.message, 'error');
+        }
     });
 }
 

@@ -7,7 +7,7 @@
 require_once __DIR__ . '/includes/auth.php';
 
 if (isLoggedIn()) {
-    header('Location: ' . APP_URL . '/dashboard.php');
+    header('Location: ' . urlInicioUsuario());
 } else {
     header('Location: ' . APP_URL . '/login.php');
 }

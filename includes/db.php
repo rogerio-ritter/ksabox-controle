@@ -6,7 +6,7 @@
 
 require_once __DIR__ . '/config.php';
 
-function db(): PDO {
+function db(bool $propagarErro = false): PDO {
     static $pdo = null;
 
     if ($pdo === null) {
@@ -21,6 +21,9 @@ function db(): PDO {
                 PDO::ATTR_EMULATE_PREPARES   => false,
             ]);
         } catch (PDOException $e) {
+            if ($propagarErro) {
+                throw $e;
+            }
             http_response_code(500);
             die(json_encode([
                 'success' => false,

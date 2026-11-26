@@ -4,25 +4,26 @@
  */
 
 require_once __DIR__ . '/includes/auth.php';
+$loginComercial = $loginComercial ?? false;
 
 // Já logado? Redirecionar para dashboard
 if (isLoggedIn()) {
-    header('Location: ' . APP_URL . '/dashboard.php');
+    header('Location: ' . urlInicioUsuario());
     exit;
 }
 
 $erro = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $email = trim($_POST['email'] ?? '');
-    $senha = $_POST['senha'] ?? '';
+    $email = is_string($_POST['email'] ?? null) ? trim($_POST['email']) : '';
+    $senha = is_string($_POST['senha'] ?? null) ? $_POST['senha'] : '';
 
     if (empty($email) || empty($senha)) {
         $erro = 'Preencha o e-mail e a senha.';
     } else {
-        $user = login($email, $senha);
+        $user = login($email, $senha, $loginComercial ? 'comercial' : null);
         if ($user) {
-            header('Location: ' . APP_URL . '/dashboard.php');
+            header('Location: ' . urlInicioUsuario());
             exit;
         } else {
             $erro = 'E-mail ou senha inválidos.';
@@ -54,7 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <!-- <i class="fas fa-box-open text-blue-600 text-3xl"></i> -->
             </div>
             <h1 class="text-2xl font-bold text-gray-800">Ksabox</h1>
-            <p class="text-gray-500 text-sm mt-1">Sistema de Gestão</p>
+            <p class="text-gray-500 text-sm mt-1"><?= $loginComercial ? 'Orçamento comercial' : 'Sistema de Gestão' ?></p>
         </div>
 
         <!-- Erro -->
@@ -79,7 +80,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         name="email"
                         required
                         autofocus
-                        value="<?= htmlspecialchars($_POST['email'] ?? '') ?>"
+                        value="<?= htmlspecialchars($email ?? '') ?>"
                         placeholder="seu@email.com"
                         class="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg text-sm
                                focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent

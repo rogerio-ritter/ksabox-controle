@@ -65,6 +65,9 @@ require_once __DIR__ . '/../../layout/header.php';
         <table class="w-full text-sm" id="main-table">
             <thead id="table-head">
                 <tr class="text-left border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700">
+                    <th class="px-4 py-3 font-medium text-gray-500 dark:text-gray-400 w-10 text-center">
+                        <input type="checkbox" id="select-all" checked onchange="toggleSelectAll(this)" class="rounded border-gray-300 dark:border-gray-600 text-blue-600 focus:ring-blue-500">
+                    </th>
                     <th class="px-4 py-3 font-medium text-gray-500 dark:text-gray-400">Produto</th>
                     <th class="px-4 py-3 font-medium text-gray-500 dark:text-gray-400">Categoria</th>
                     <th class="px-4 py-3 font-medium text-gray-500 dark:text-gray-400 text-center w-16">Unid.</th>
@@ -74,7 +77,7 @@ require_once __DIR__ . '/../../layout/header.php';
                 </tr>
             </thead>
             <tbody id="table-body">
-                <tr><td colspan="6" class="px-4 py-10 text-center text-gray-400">
+                <tr><td colspan="7" class="px-4 py-10 text-center text-gray-400">
                     <i class="fas fa-spinner fa-spin mr-2"></i>Carregando...
                 </td></tr>
             </tbody>
@@ -137,6 +140,9 @@ async function loadData() {
 
             /* Reconstrói cabeçalho com colunas dinâmicas */
             thead.innerHTML = `<tr class="text-left border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700">
+                <th class="px-4 py-3 font-medium text-gray-500 dark:text-gray-400 w-10 text-center">
+                    <input type="checkbox" id="select-all" checked onchange="toggleSelectAll(this)" class="rounded border-gray-300 dark:border-gray-600 text-blue-600 focus:ring-blue-500">
+                </th>
                 <th class="px-4 py-3 font-medium text-gray-500 dark:text-gray-400">Produto</th>
                 <th class="px-4 py-3 font-medium text-gray-500 dark:text-gray-400">Categoria</th>
                 <th class="px-4 py-3 font-medium text-gray-500 dark:text-gray-400 text-center w-16">Unid.</th>
@@ -153,7 +159,7 @@ async function loadData() {
             document.getElementById('count').textContent = `${data.length} produto(s)`;
 
             if (!data.length) {
-                const cols = 6 + tabelasExibir.length;
+                const cols = 7 + tabelasExibir.length;
                 tbody.innerHTML = `<tr><td colspan="${cols}" class="px-4 py-10 text-center text-gray-400 dark:text-gray-500">Nenhum produto encontrado.</td></tr>`;
                 return;
             }
@@ -176,6 +182,9 @@ async function loadData() {
 
                 return `
                 <tr class="border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600">
+                    <td class="px-4 py-3 text-center w-10">
+                        <input type="checkbox" name="produto_check" value="${p.produto_id}" checked onchange="updateHeaderCheckbox()" class="rounded border-gray-300 dark:border-gray-600 text-blue-600 focus:ring-blue-500">
+                    </td>
                     <td class="px-4 py-3 font-medium text-gray-800 dark:text-gray-200">${esc(p.produto_nome)}</td>
                     <td class="px-4 py-3 text-gray-500 dark:text-gray-400">${esc(p.categoria_nome||'—')}</td>
                     <td class="px-4 py-3 text-center font-mono text-xs text-gray-500 dark:text-gray-400">${esc(p.unidade_sigla)}</td>
@@ -186,17 +195,58 @@ async function loadData() {
                 </tr>`;
             }).join('');
         } catch(e) {
-            const cols = 6 + tabelasCache.length;
+            const cols = 7 + tabelasCache.length;
             tbody.innerHTML = `<tr><td colspan="${cols}" class="px-4 py-8 text-center text-red-400">Erro ao carregar.</td></tr>`;
         }
     }, 200);
 }
 
-function exportar(format) {
-    if (format === 'pdf') {
-        window.open(`export.php?format=pdf&${buildParams()}`, '_blank');
+function toggleSelectAll(master) {
+    const checkboxes = document.querySelectorAll('input[name="produto_check"]');
+    checkboxes.forEach(cb => cb.checked = master.checked);
+}
+
+function updateHeaderCheckbox() {
+    const checkboxes = document.querySelectorAll('input[name="produto_check"]');
+    const master = document.getElementById('select-all');
+    if (!master) return;
+
+    if (checkboxes.length === 0) {
+        master.checked = true;
+        master.indeterminate = false;
+        return;
+    }
+
+    let checkedCount = 0;
+    checkboxes.forEach(cb => {
+        if (cb.checked) checkedCount++;
+    });
+
+    if (checkedCount === 0) {
+        master.checked = false;
+        master.indeterminate = false;
+    } else if (checkedCount === checkboxes.length) {
+        master.checked = true;
+        master.indeterminate = false;
     } else {
-        window.location.href = `export.php?format=xls&${buildParams()}`;
+        master.checked = false;
+        master.indeterminate = true;
+    }
+}
+
+function exportar(format) {
+    const checkboxes = document.querySelectorAll('input[name="produto_check"]:checked');
+    if (checkboxes.length === 0) {
+        alert('Selecione pelo menos um produto para exportação.');
+        return;
+    }
+    const ids = Array.from(checkboxes).map(cb => cb.value).join(',');
+    const params = `${buildParams()}&produtos=${ids}`;
+
+    if (format === 'pdf') {
+        window.open(`export.php?format=pdf&${params}`, '_blank');
+    } else {
+        window.location.href = `export.php?format=xls&${params}`;
     }
 }
 

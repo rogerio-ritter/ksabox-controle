@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS `usuarios` (
     nome VARCHAR(100) NOT NULL,
     email VARCHAR(100) UNIQUE NOT NULL,
     senha VARCHAR(255) NOT NULL COMMENT 'password_hash()',
+    tipo ENUM('administrador','colaborador','comercial') NOT NULL DEFAULT 'administrador',
     tema ENUM('claro','escuro') DEFAULT 'claro',
     ativo TINYINT(1) DEFAULT 1,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -297,7 +298,9 @@ CREATE TABLE IF NOT EXISTS `orcamento_itens` (
     produto_id INT NOT NULL,
     quantidade DECIMAL(10,2) NOT NULL,
     valor_unitario DECIMAL(15,2) NOT NULL COMMENT 'Editável, vem de formacao_precos * multiplicador tabela',
-    valor_total DECIMAL(15,2) GENERATED ALWAYS AS (quantidade * valor_unitario) STORED,
+    perc_desconto DECIMAL(5,2) NOT NULL DEFAULT 0 COMMENT 'Desconto % sobre valor unitário',
+    valor_com_desconto DECIMAL(15,2) GENERATED ALWAYS AS (valor_unitario * (1 - perc_desconto / 100)) STORED,
+    valor_total DECIMAL(15,2) GENERATED ALWAYS AS (quantidade * valor_com_desconto) STORED,
     perc_material DECIMAL(5,2) NOT NULL COMMENT 'Vem de formacao_precos',
     valor_material DECIMAL(15,2) GENERATED ALWAYS AS (valor_total * perc_material / 100) STORED,
     perc_servico DECIMAL(5,2) GENERATED ALWAYS AS (100 - perc_material) STORED,
@@ -308,6 +311,38 @@ CREATE TABLE IF NOT EXISTS `orcamento_itens` (
     FOREIGN KEY (produto_id) REFERENCES produtos(id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
 ", "Tabela orcamento_itens", $log, $errors);
+
+// Atualiza bancos existentes preservando os itens e suas colunas de totais.
+$colunasItens = $pdo->query("
+    SELECT COLUMN_NAME, GENERATION_EXPRESSION
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orcamento_itens'
+")->fetchAll(PDO::FETCH_KEY_PAIR);
+$alteracoesItens = [];
+if (!array_key_exists('perc_desconto', $colunasItens)) {
+    $alteracoesItens[] = "ADD COLUMN perc_desconto DECIMAL(5,2) NOT NULL DEFAULT 0
+        COMMENT 'Desconto % sobre valor unitário' AFTER valor_unitario";
+}
+if (!array_key_exists('valor_com_desconto', $colunasItens)) {
+    $alteracoesItens[] = "ADD COLUMN valor_com_desconto DECIMAL(15,2)
+        GENERATED ALWAYS AS (valor_unitario * (1 - perc_desconto / 100)) STORED AFTER perc_desconto";
+}
+if (!str_contains($colunasItens['valor_total'] ?? '', 'valor_com_desconto')) {
+    $alteracoesItens[] = "MODIFY COLUMN valor_total DECIMAL(15,2)
+        GENERATED ALWAYS AS (quantidade * valor_com_desconto) STORED";
+}
+if (!array_key_exists('valor_material', $colunasItens)) {
+    $alteracoesItens[] = "ADD COLUMN valor_material DECIMAL(15,2)
+        GENERATED ALWAYS AS (valor_total * perc_material / 100) STORED AFTER perc_material";
+}
+if (!array_key_exists('valor_servico', $colunasItens)) {
+    $alteracoesItens[] = "ADD COLUMN valor_servico DECIMAL(15,2)
+        GENERATED ALWAYS AS (valor_total - valor_material) STORED AFTER perc_servico";
+}
+if ($alteracoesItens) {
+    run($pdo, 'ALTER TABLE orcamento_itens ' . implode(', ', $alteracoesItens),
+        'Migração: desconto por item em orçamentos', $log, $errors);
+}
 
 run($pdo, "
 CREATE TABLE IF NOT EXISTS `estoque` (
