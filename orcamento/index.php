@@ -280,7 +280,7 @@ $chassis = array_filter($catalogo['chassis'] ?? [], static fn ($chassi) => $chas
             <?php endif; ?>
             <p class="resumo-nota">Valores estimados. Para orçamento final, condições de pagamento e prazo de entrega, sujeitos à confirmação do projeto e das condições de entrega.</p>
             <p class="resumo-nota">Entre em contato para obter informações sobre condições de pagamento e prazo de entrega.</p>
-            <p class="resumo-nota">Email: sales@ksabox.com</p>
+            <p class="resumo-nota">Email: sales@ksabox.com.br</p>
             <p class="resumo-nota">Whatsapp: (41) 98428-2703</p>
 
         </aside>

@@ -70,7 +70,7 @@ function preOrcGerarPdf(array $proposta, array $dados, bool $comercial = false):
         </section>
         <p class="nota">Valores estimados. Para orçamento final, condições de pagamento e prazo de entrega, sujeitos à confirmação do projeto e das condições de entrega.</p>
         <p class="nota">Entre em contato para obter informações sobre condições de pagamento e prazo de entrega.</p>
-        <p class="nota">Email: sales@ksabox.com</p>
+        <p class="nota">Email: sales@ksabox.com.br</p>
         <p class="nota">Whatsapp: (41) 98428-2703</p>
     </body>
     </html>

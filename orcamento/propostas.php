@@ -176,7 +176,7 @@ function preOrcTextoProposta(string $numero, array $dados): string
     $linhas[] = '';
     $linhas[] = 'Valores estimados. Para orçamento final, condições de pagamento e prazo de entrega, sujeitos à confirmação do projeto e das condições de entrega.';
     $linhas[] = 'Entre em contato para obter informações sobre condições de pagamento e prazo de entrega.';
-    $linhas[] = 'Email: sales@ksabox.com';
+    $linhas[] = 'Email: sales@ksabox.com.br';
     $linhas[] = 'Whatsapp: (41) 98428-2703';
     return implode("\r\n", $linhas);
 }
