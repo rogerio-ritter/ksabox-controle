@@ -2,6 +2,10 @@
 
 require_once __DIR__ . '/painel.php';
 require_once __DIR__ . '/propostas.php';
+$comercial=($_GET['origem']??'')==='comercial';
+if ($comercial) requireAdmin();
+$origem=$comercial?'comercial':'publico';
+$tabela=$comercial?'pre_orcamento_propostas_comerciais':'pre_orcamento_propostas';
 
 $detalhar = isset($_GET['id']);
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
@@ -13,7 +17,7 @@ $erro = null;
 try {
     $pdo = db(true);
     if ($detalhar) {
-        $stmt = $pdo->prepare('SELECT id, dados, total_centavos, criado_em, email_enviado_em FROM pre_orcamento_propostas WHERE id = ?');
+        $stmt = $pdo->prepare('SELECT id, dados, total_centavos, criado_em, email_enviado_em FROM '.$tabela.' WHERE id = ?');
         $stmt->execute([$id ?: 0]);
         $proposta = $stmt->fetch();
         if (!$proposta) {
@@ -25,11 +29,14 @@ try {
     } else {
         $lista = preOrcListar(
             $pdo,
+            $comercial ? "SELECT p.id, JSON_UNQUOTE(JSON_EXTRACT(p.dados, '$.contato.nome')) AS nome,
+                    p.total_centavos,p.criado_em,p.email_enviado_em,u.nome AS responsavel
+             FROM pre_orcamento_propostas_comerciais p JOIN usuarios u ON u.id=p.usuario_id ORDER BY p.id DESC" :
             "SELECT p.id, COALESCE(JSON_UNQUOTE(JSON_EXTRACT(p.dados, '$.contato.nome')), c.nome) AS nome,
                     p.total_centavos, p.criado_em, p.email_enviado_em
              FROM pre_orcamento_propostas p JOIN pre_orcamento_contatos c ON c.id = p.contato_id
              ORDER BY p.id DESC",
-            'SELECT COUNT(*) FROM pre_orcamento_propostas'
+            'SELECT COUNT(*) FROM '.$tabela
         );
     }
 } catch (PDOException | JsonException $e) {
@@ -41,8 +48,16 @@ try {
 $pageTitle = 'Orçamentos do Pré-orçamento';
 require_once __DIR__ . '/../layout/header.php';
 ?>
+<?php if (isAdmin()): ?>
+<nav class="flex flex-wrap gap-4 mb-5 text-sm" aria-label="Origem dos pré-orçamentos">
+    <a class="text-blue-600 dark:text-blue-400 hover:underline" href="?origem=publico" <?= !$comercial?'aria-current="page"':'' ?>>Clientes do site</a>
+    <a class="text-blue-600 dark:text-blue-400 hover:underline" href="?origem=comercial" <?= $comercial?'aria-current="page"':'' ?>>Equipe comercial e administradores</a>
+    <a class="text-blue-600 dark:text-blue-400 hover:underline" href="<?= APP_URL ?>/orcamento-comercial/" target="_blank" rel="noopener noreferrer">Novo pré-orçamento</a>
+</nav>
+<?php endif; ?>
 <?php if ($detalhar): ?>
-<a class="inline-block mb-4 text-sm font-medium text-blue-700 dark:text-blue-300 hover:underline" href="orcamentos.php<?= $pagina ? '?pagina=' . $pagina : '' ?>">Voltar aos orçamentos</a>
+<div class="flex gap-4 mb-4 text-sm"><a class="text-blue-700 dark:text-blue-300 hover:underline" href="orcamentos.php?origem=<?= $origem ?>&amp;pagina=<?= $pagina?:1 ?>">Voltar aos orçamentos</a>
+<?php if ($proposta): ?><a class="text-blue-700 dark:text-blue-300 hover:underline" href="pdf-painel.php?origem=<?= $origem ?>&amp;id=<?= (int)$proposta['id'] ?>" target="_blank" rel="noopener noreferrer">Visualizar PDF (nova aba)</a><?php endif; ?></div>
 <?php endif; ?>
 
 <?php if ($erro): ?>
@@ -54,11 +69,12 @@ require_once __DIR__ . '/../layout/header.php';
     $pendente = $destino !== '' && $frete === null;
 ?>
 <section class="mb-4 rounded-xl shadow-sm bg-white dark:bg-gray-800 p-4">
-    <h2 class="text-xl font-semibold mb-3"><?= h(preOrcNumero((int) $proposta['id'])) ?></h2>
+    <h2 class="text-xl font-semibold mb-3"><?= h(preOrcNumero((int) $proposta['id'],$comercial)) ?></h2>
     <dl class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 text-sm">
         <div><dt class="text-gray-500 dark:text-gray-400">Nome</dt><dd><?= h($contato['nome']) ?></dd></div>
         <div><dt class="text-gray-500 dark:text-gray-400">E-mail</dt><dd class="break-all"><?= h($contato['email']) ?></dd></div>
         <div><dt class="text-gray-500 dark:text-gray-400">Telefone</dt><dd><?= h($contato['telefone']) ?></dd></div>
+        <?php foreach (['cidade'=>'Cidade','uf'=>'UF','como_conheceu'=>'Como conheceu a Ksabox'] as $campo=>$rotulo): ?><div><dt class="text-gray-500 dark:text-gray-400"><?= $rotulo ?></dt><dd><?= h($contato[$campo]??'—') ?></dd></div><?php endforeach; ?>
         <div><dt class="text-gray-500 dark:text-gray-400">Salvo em</dt><dd><?= h(dateTimeBr($proposta['criado_em'])) ?></dd></div>
         <div><dt class="text-gray-500 dark:text-gray-400">Envio por e-mail</dt><dd><?= $proposta['email_enviado_em'] ? h(dateTimeBr($proposta['email_enviado_em'])) : 'Sem envio' ?></dd></div>
         <div><dt class="text-gray-500 dark:text-gray-400">Área do projeto</dt><dd><?= h(preOrcArea($dados['area'])) ?> m² · Faixa <?= (int) $dados['faixa'] ?></dd></div>
@@ -102,7 +118,7 @@ require_once __DIR__ . '/../layout/header.php';
 <?php else: ?>
 <div class="mb-6">
     <h2 class="text-xl font-semibold text-gray-800 dark:text-white">Orçamentos do Pré-orçamento</h2>
-    <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Consulte as propostas salvas e os detalhes de cada pré-orçamento.</p>
+    <p class="text-sm text-gray-500 dark:text-gray-400 mt-1"><?= $comercial?'Propostas criadas pela equipe comercial e pelos administradores.':'Propostas criadas pelos clientes no site.' ?></p>
 </div>
 <div class="rounded-xl shadow-sm bg-white dark:bg-gray-800">
     <div class="overflow-x-auto">
@@ -114,27 +130,31 @@ require_once __DIR__ . '/../layout/header.php';
                     <th scope="col" class="px-4 py-3">Salvo em</th>
                     <th scope="col" class="px-4 py-3 text-right">Valor estimado</th>
                     <th scope="col" class="px-4 py-3">Envio por e-mail</th>
+                    <?php if ($comercial): ?><th scope="col" class="px-4 py-3">Responsável</th><?php endif; ?>
+                    <th scope="col" class="px-4 py-3">PDF</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
                 <?php if (!$lista['registros']): ?>
-                <tr><td colspan="5" class="p-6 text-center text-gray-500 dark:text-gray-400">Nenhum pré-orçamento salvo.</td></tr>
+                <tr><td colspan="<?= $comercial?7:6 ?>" class="p-6 text-center text-gray-500 dark:text-gray-400">Nenhum pré-orçamento salvo.</td></tr>
                 <?php endif; ?>
                 <?php foreach ($lista['registros'] as $registro): ?>
                 <tr>
                     <th scope="row" class="px-4 py-3 font-medium whitespace-nowrap">
-                        <a class="text-blue-700 dark:text-blue-300 hover:underline" href="?id=<?= (int) $registro['id'] ?>&amp;pagina=<?= $lista['pagina'] ?>"><?= h(preOrcNumero((int) $registro['id'])) ?></a>
+                        <a class="text-blue-700 dark:text-blue-300 hover:underline" href="?origem=<?= $origem ?>&amp;id=<?= (int) $registro['id'] ?>&amp;pagina=<?= $lista['pagina'] ?>"><?= h(preOrcNumero((int) $registro['id'],$comercial)) ?></a>
                     </th>
                     <td class="px-4 py-3"><?= h($registro['nome']) ?></td>
                     <td class="px-4 py-3 whitespace-nowrap"><?= h(dateTimeBr($registro['criado_em'])) ?></td>
                     <td class="px-4 py-3 text-right whitespace-nowrap"><?= moneyBr($registro['total_centavos'] / 100) ?></td>
                     <td class="px-4 py-3 whitespace-nowrap"><?= $registro['email_enviado_em'] ? h(dateTimeBr($registro['email_enviado_em'])) : 'Sem envio' ?></td>
+                    <?php if ($comercial): ?><td class="px-4 py-3"><?= h($registro['responsavel']) ?></td><?php endif; ?>
+                    <td class="px-4 py-3"><a class="text-blue-600 dark:text-blue-400 hover:underline" href="pdf-painel.php?origem=<?= $origem ?>&amp;id=<?= (int)$registro['id'] ?>" target="_blank" rel="noopener noreferrer">PDF<span class="sr-only"> (nova aba)</span></a></td>
                 </tr>
                 <?php endforeach; ?>
             </tbody>
         </table>
     </div>
-    <?php preOrcPaginacao($lista, 'Páginas de orçamentos'); ?>
+    <?php preOrcPaginacao($lista, 'Páginas de orçamentos',['origem'=>$origem]); ?>
 </div>
 <?php endif; ?>
 <?php require_once __DIR__ . '/../layout/footer.php'; ?>

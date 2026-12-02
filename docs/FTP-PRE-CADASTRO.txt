@@ -1,6 +1,13 @@
 MANIFESTO ACUMULADO — REFATORAÇÃO DO PRÉ-ORÇAMENTO
 
-Status: implementado e migrado no ambiente local. Não publicado por FTP.
+Status: versão completa publicada em produção, conforme informado pelo usuário.
+Nova atualização de perfis implementada localmente e preparada para transferência.
+ATUALIZAÇÃO POSTERIOR À PUBLICAÇÃO INFORMADA PELO USUÁRIO:
+  Para aplicar SOMENTE as novas permissões e consultas, use
+  atualizacao-pre-orcamento-perfis-2026-12-02.zip.
+  Instruções e 9 arquivos necessários em docs/FTP-PERFIS-PRE-ORCAMENTO.txt.
+  Essa atualização incremental não exige migração de banco.
+  A relação abaixo descreve a entrega completa anterior.
 Pacote final desta entrega: pacote-ftp-ksabox-2026-12-02-mysql8.zip.
 Esta revisão substitui o pacote anterior para suportar o MySQL 8.0.46 informado.
 Enviar o CONTEÚDO da pasta publicar/ para a raiz da aplicação no servidor.

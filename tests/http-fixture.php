@@ -12,14 +12,19 @@ if ($action==='prepare') {
     session_id(bin2hex(random_bytes(16))); session_start();
     $_SESSION['user']=['id'=>$uid,'nome'=>$prefix,'email'=>$prefix.'@example.invalid','tipo'=>'comercial','tema'=>'claro'];
     $comercial=session_id(); session_write_close();
+    $pdo->prepare("INSERT INTO usuarios (nome,email,senha,tipo) VALUES (?,?,?,'colaborador')")->execute([$prefix,$prefix.'-colaborador@example.invalid',password_hash(bin2hex(random_bytes(20)),PASSWORD_DEFAULT)]);
+    session_id(bin2hex(random_bytes(16))); session_start();
+    $_SESSION['user']=['id'=>$pdo->lastInsertId(),'nome'=>$prefix,'email'=>$prefix.'-colaborador@example.invalid','tipo'=>'colaborador','tema'=>'claro'];
+    $colaborador=session_id(); session_write_close();
     session_id(bin2hex(random_bytes(16))); session_start(); $_SESSION=[];
     $publico=session_id(); session_write_close();
-    echo json_encode(compact('admin','comercial','publico'));
+    echo json_encode(compact('admin','comercial','colaborador','publico'));
 } elseif ($action==='clean') {
     $pdo->beginTransaction();
     $pdo->prepare('DELETE p FROM pre_orcamento_propostas p JOIN pre_orcamento_contatos c ON c.id=p.contato_id WHERE c.nome=?')->execute([$prefix]);
     $pdo->prepare('DELETE FROM pre_orcamento_contatos WHERE nome=? AND email=?')->execute([$prefix,strtolower($prefix).'@example.invalid']);
     $pdo->prepare('DELETE p FROM pre_orcamento_propostas_comerciais p JOIN usuarios u ON u.id=p.usuario_id WHERE u.nome=?')->execute([$prefix]);
+    $pdo->prepare("DELETE FROM pre_orcamento_propostas_comerciais WHERE JSON_UNQUOTE(JSON_EXTRACT(dados,'$.contato.nome'))=?")->execute([$prefix]);
     foreach (['item'=>'itens','chassi'=>'chassis'] as $singular=>$plural) {
         $pdo->prepare('DELETE p FROM pre_orcamento_'.$singular.'_precos p JOIN pre_orcamento_'.$plural.' c ON c.id=p.componente_id WHERE c.nome=?')->execute([$prefix]);
         $pdo->prepare('DELETE FROM pre_orcamento_'.$plural.' WHERE nome=?')->execute([$prefix]);

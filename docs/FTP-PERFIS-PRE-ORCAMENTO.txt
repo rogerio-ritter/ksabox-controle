@@ -1,0 +1,46 @@
+KSABOX — ATUALIZAÇÃO INCREMENTAL DE PERFIS DO PRÉ-ORÇAMENTO
+Pacote: atualizacao-pre-orcamento-perfis-2026-12-02.zip
+
+Aplicar sobre a versão com a refatoração MySQL já publicada em produção.
+Não é uma reinstalação. Não precisa executar migração, SQL ou setup.php.
+
+ARQUIVOS PARA TRANSFERIR (9)
+  includes/auth.php
+  layout/sidebar.php
+  orcamento/index.php
+  orcamento/orcamentos.php
+  orcamento/painel.php
+  orcamento/pdf-painel.php                    [novo]
+  orcamento/simulador.css
+  orcamento-comercial/orcamentos.php
+  orcamento-comercial/cadastros.php           [novo]
+
+O QUE MUDA
+- Administrador pode criar pré-orçamentos no configurador comercial.
+  Menu: Pré-orçamento > Novo pré-orçamento. Abre em nova aba.
+- No painel > Pré-orçamento > Orçamentos, o administrador pode alternar entre
+  Clientes do site e Equipe comercial e administradores, consultar detalhes
+  e abrir PDFs de todos esses pré-orçamentos em nova aba.
+- No Comercial > Meus orçamentos, o PDF agora abre em nova aba.
+- No Comercial > Cadastros, pode consultar nome, e-mail, telefone, cidade,
+  UF e Como conheceu a Ksabox, com os mesmos dados vistos pelos administradores.
+- Cada usuário continua vendo apenas suas propostas em Meus orçamentos.
+  O Comercial não recebe acesso aos PDFs de outros usuários nem às telas de
+  configurações/cadastros administrativos gerais.
+- O modelo resumido de PDF e a validação por e-mail permanecem como publicados.
+
+TRANSFERÊNCIA
+1. Fazer backup dos arquivos atuais correspondentes no servidor.
+2. Descompactar este ZIP. Enviar o CONTEÚDO de publicar/ à raiz da aplicação
+   por FTP, mantendo as pastas. Substituir os 7 arquivos existentes e adicionar
+   os 2 novos. Não criar uma pasta publicar dentro do site.
+3. Não alterar o .env ou o banco. Não reenviar banco local, vendor ou pacotes
+   anteriores. Este pacote contém somente os 9 arquivos relacionados acima.
+4. Recarregar o navegador sem cache e conferir:
+   - Com administrador: Novo pré-orçamento, salvar, consultar as duas abas e PDFs.
+   - Com Comercial: Meus orçamentos > PDF em nova aba e Cadastros > localização/origem.
+5. Não é necessário executar /orcamento/migracao.php nesta atualização.
+
+O ZIP inclui MANIFESTO-SHA256.csv com o tamanho e hash dos arquivos.
+Documentação e testes foram atualizados localmente, mas não precisam ir por FTP.
+Nenhum dado existente de produção é alterado por esta atualização de arquivos.

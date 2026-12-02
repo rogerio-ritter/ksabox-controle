@@ -203,6 +203,8 @@ $publico=$catalogo?preOrcCatalogoDisponivel($catalogo):null;
         <?php if ($comercial): ?>
         <nav class="identificado" aria-label="Área comercial">
             <a href="orcamentos.php">Meus orçamentos</a>
+            <a href="cadastros.php">Cadastros</a>
+            <?php if (isAdmin()): ?><a href="<?= APP_URL ?>/orcamento/orcamentos.php?origem=comercial">Todos os pré-orçamentos</a><a href="<?= APP_URL ?>/dashboard.php">Painel</a><?php endif; ?>
             <a href="../logout.php">Sair</a>
         </nav>
         <?php else: ?>

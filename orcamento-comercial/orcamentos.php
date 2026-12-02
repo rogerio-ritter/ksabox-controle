@@ -34,7 +34,7 @@ if ($temMais) array_pop($registros);
 <main class="wrap">
     <header class="intro">
         <h1>Meus orçamentos</h1>
-        <nav class="identificado" aria-label="Área comercial"><a href="./">Novo orçamento</a><a href="../logout.php">Sair</a></nav>
+        <nav class="identificado" aria-label="Área comercial"><a href="./">Novo orçamento</a><a href="cadastros.php">Cadastros</a><?php if (isAdmin()): ?><a href="<?= APP_URL ?>/orcamento/orcamentos.php?origem=comercial">Todos os pré-orçamentos</a><a href="<?= APP_URL ?>/dashboard.php">Painel</a><?php endif; ?><a href="../logout.php">Sair</a></nav>
     </header>
     <section class="panel faixas">
         <?php if ($erro): ?>
@@ -48,7 +48,7 @@ if ($temMais) array_pop($registros);
                 <tbody>
                     <?php foreach ($registros as $registro): ?>
                     <tr>
-                        <td><a href="pdf.php?ref=<?= h($registro['referencia']) ?>"><?= h(preOrcNumero((int) $registro['id'], true)) ?> · PDF</a></td>
+                        <td><a href="pdf.php?ref=<?= h($registro['referencia']) ?>" target="_blank" rel="noopener noreferrer"><?= h(preOrcNumero((int) $registro['id'], true)) ?> · PDF<span class="sr-only"> (nova aba)</span></a></td>
                         <td><?= h($registro['cliente']) ?></td>
                         <td><?= h(dateTimeBr($registro['criado_em'])) ?></td>
                         <td><?= moneyBr($registro['total_centavos'] / 100) ?></td>

@@ -17,7 +17,7 @@ function preOrcListar(PDO $pdo, string $consulta, string $contagem): array
     return compact('registros', 'total', 'pagina', 'paginas');
 }
 
-function preOrcPaginacao(array $lista, string $rotulo): void
+function preOrcPaginacao(array $lista, string $rotulo, array $parametros = []): void
 {
     $pagina = $lista['pagina'];
     $paginas = $lista['paginas'];
@@ -26,9 +26,9 @@ function preOrcPaginacao(array $lista, string $rotulo): void
         <p class="text-gray-500 dark:text-gray-400"><?= $lista['total'] ?> <?= $lista['total'] === 1 ? 'registro' : 'registros' ?></p>
         <?php if ($paginas > 1): ?>
         <div class="flex items-center gap-3">
-            <?php if ($pagina > 1): ?><a class="text-blue-700 dark:text-blue-300 hover:underline" rel="prev" href="?pagina=<?= $pagina - 1 ?>">Anterior</a><?php endif; ?>
+            <?php if ($pagina > 1): ?><a class="text-blue-700 dark:text-blue-300 hover:underline" rel="prev" href="?<?= h(http_build_query(array_replace($parametros,['pagina'=>$pagina-1]))) ?>">Anterior</a><?php endif; ?>
             <span>Página <?= $pagina ?> de <?= $paginas ?></span>
-            <?php if ($pagina < $paginas): ?><a class="text-blue-700 dark:text-blue-300 hover:underline" rel="next" href="?pagina=<?= $pagina + 1 ?>">Próxima</a><?php endif; ?>
+            <?php if ($pagina < $paginas): ?><a class="text-blue-700 dark:text-blue-300 hover:underline" rel="next" href="?<?= h(http_build_query(array_replace($parametros,['pagina'=>$pagina+1]))) ?>">Próxima</a><?php endif; ?>
         </div>
         <?php endif; ?>
     </nav>

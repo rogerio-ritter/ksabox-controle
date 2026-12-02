@@ -2,6 +2,19 @@
 
 ## Catálogo dinâmico e configurações independentes
 
+Administradores podem criar propostas pelo menu **Pré-orçamento → Novo
+pré-orçamento**, que abre o mesmo configurador da equipe comercial em nova aba.
+No painel **Orçamentos**, as abas **Clientes do site** e **Equipe comercial e
+administradores** permitem consultar propostas e seus PDFs. Os PDFs abrem em
+nova aba. O administrador consulta toda a equipe; “Meus orçamentos” mantém as
+propostas do usuário conectado. Comerciais continuam sem acesso às propostas
+de outros usuários pela área individual.
+
+Na área comercial, **Cadastros** mostra os mesmos contatos do pré-orçamento
+consultados pelo administrador: nome, e-mail, telefone, cidade, UF e como
+conheceram a Ksabox. Essa consulta não libera cadastros gerais nem configurações
+administrativas. A atualização de perfis não exige alteração do banco.
+
 PDF/impressão e e-mail usam o mesmo modelo resumido para cliente e Comercial:
 tipos de módulo, quantidades, valores por módulo, subtotais, frete e total.
 Não apresentam a descrição nem os preços dos componentes item a item.

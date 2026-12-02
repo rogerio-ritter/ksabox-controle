@@ -53,18 +53,19 @@ function urlInicioUsuario(): string {
     return APP_URL . (isComercial() ? '/orcamento-comercial/' : '/dashboard.php');
 }
 
+/** Área de pré-orçamento compartilhada pela equipe comercial e administradores. */
 function requireComercial(bool $json = false): int {
     $autenticado = validarSessaoUsuario();
-    if ($autenticado && isComercial()) return (int) $_SESSION['user']['id'];
+    if ($autenticado && (isComercial() || isAdmin())) return (int) $_SESSION['user']['id'];
     if ($json) {
         http_response_code($autenticado ? 403 : 401);
         header('Content-Type: application/json; charset=utf-8');
-        echo json_encode(['success' => false, 'message' => 'Entre com um usuário comercial para continuar.']);
+        echo json_encode(['success' => false, 'message' => 'Entre com um usuário comercial ou administrador para continuar.']);
         exit;
     }
     if ($autenticado) {
         http_response_code(403);
-        exit('Esta área é restrita aos usuários comerciais.');
+        exit('Esta área é restrita aos usuários comerciais e administradores.');
     }
     header('Location: ' . APP_URL . '/orcamento-comercial/login.php');
     exit;

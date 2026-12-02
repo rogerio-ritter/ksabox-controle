@@ -15,6 +15,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; }
 [hidden] { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .wrap { width: min(100% - 48px, 1120px); margin-inline: auto; }
 .price-bar {
     position: sticky;
@@ -129,6 +130,7 @@ button:disabled { opacity: .65; cursor: default; }
 .faixas th, .faixas td { text-align: right; padding: .65rem; border-bottom: 1px solid var(--line); }
 .faixas th:first-child { text-align: left; }
 .historico-comercial th:nth-child(2), .historico-comercial td:nth-child(2) { text-align: left; }
+.contatos-comerciais th, .contatos-comerciais td { text-align: left; overflow-wrap: anywhere; }
 .faixa-ativa { background: var(--soft); }
 
 .admin-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
