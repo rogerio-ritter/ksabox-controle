@@ -8,6 +8,9 @@ require_once __DIR__ . '/catalogo.php';
 
 const PRE_ORC_CONSENTIMENTO = 'Autorizo o uso dos meus dados exclusivamente para contato comercial e envio de orçamento pela Ksabox. Garantimos que suas informações não serão compartilhadas com terceiros.';
 const PRE_ORC_CONSENTIMENTO_VERSAO = '1';
+// Confirmação por e-mail reativada para a publicação em produção.
+const PRE_ORC_VERIFICAR_EMAIL = true;
+const PRE_ORC_COMO_CONHECEU = ['Indicação', 'Pesquisa no Google', 'Pesquisa no Bing', 'Instagram', 'Facebook', 'youtube', 'outros'];
 
 final class PreOrcErro extends RuntimeException {}
 
@@ -145,6 +148,18 @@ function preOrcLimitar(PDO $pdo, string $tipo, string $valor, int $maximo, int $
 
 function preOrcContato(array $dados): array
 {
+    $cidade = is_string($dados['cidade'] ?? null) ? trim($dados['cidade']) : '';
+    $uf = is_string($dados['uf'] ?? null) ? trim($dados['uf']) : '';
+    $como_conheceu = is_string($dados['como_conheceu'] ?? null) ? $dados['como_conheceu'] : '';
+    if ($cidade === '' || !preg_match('/\A[^\p{C}]{1,100}\z/u', $cidade)) {
+        throw new PreOrcErro('Informe sua cidade (até 100 caracteres).', 422);
+    }
+    if (!in_array($uf, PRE_ORC_UFS, true)) {
+        throw new PreOrcErro('Selecione seu estado (UF).', 422);
+    }
+    if (!in_array($como_conheceu, PRE_ORC_COMO_CONHECEU, true)) {
+        throw new PreOrcErro('Selecione como conheceu a Ksabox.', 422);
+    }
     $nome = is_string($dados['nome'] ?? null) ? trim($dados['nome']) : '';
     $email = is_string($dados['email'] ?? null) ? strtolower(trim($dados['email'])) : '';
     $telefone = is_string($dados['telefone'] ?? null) ? trim($dados['telefone']) : '';
@@ -165,12 +180,12 @@ function preOrcContato(array $dados): array
         throw new PreOrcErro('Marque a autorização para continuar.', 422);
     }
     $telefone = (str_starts_with($telefone, '+') ? '+' : '') . $digitos;
-    return compact('nome', 'email', 'telefone') + ['consentimento_em' => date('Y-m-d H:i:s')];
+    return compact('nome', 'email', 'telefone', 'cidade', 'uf', 'como_conheceu') + ['consentimento_em' => date('Y-m-d H:i:s')];
 }
 
 function preOrcOrigem(PDO $pdo, string $email): ?string
 {
-    $stmt = $pdo->prepare('SELECT origem FROM pre_orcamento_contatos WHERE email = ? LIMIT 1');
+    $stmt = $pdo->prepare("SELECT origem FROM pre_orcamento_contatos WHERE email = ? AND origem <> 'cadastro' LIMIT 1");
     $stmt->execute([$email]);
     $origem = $stmt->fetchColumn();
     if ($origem !== false) {
@@ -184,15 +199,20 @@ function preOrcOrigem(PDO $pdo, string $email): ?string
 
 function preOrcAutorizar(PDO $pdo, array $contato, string $origem): void
 {
+    // Também valida cadastros pendentes iniciados antes desta atualização.
+    preOrcContato($contato + ['consentimento' => '1']);
     $stmt = $pdo->prepare('INSERT INTO pre_orcamento_contatos
-        (email, nome, telefone, consentimento_em, consentimento_versao, origem)
-        VALUES (?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)');
-    $stmt->execute([$contato['email'], $contato['nome'], $contato['telefone'], $contato['consentimento_em'], PRE_ORC_CONSENTIMENTO_VERSAO, $origem]);
+        (email, nome, telefone, consentimento_em, consentimento_versao, origem, cidade, uf, como_conheceu)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id),
+        cidade = VALUES(cidade), uf = VALUES(uf), como_conheceu = VALUES(como_conheceu), origem = VALUES(origem)');
+    $stmt->execute([$contato['email'], $contato['nome'], $contato['telefone'], $contato['consentimento_em'], PRE_ORC_CONSENTIMENTO_VERSAO, $origem,
+        $contato['cidade'], $contato['uf'], $contato['como_conheceu']]);
     session_regenerate_id(true);
     unset($_SESSION['pre_orc_pendente'], $_SESSION['pre_orc_token']);
     $_SESSION['pre_orc_contato'] = $contato + [
         'id' => (int) $pdo->lastInsertId(),
         'sessao' => bin2hex(random_bytes(16)),
+        'verificacao_email' => PRE_ORC_VERIFICAR_EMAIL,
         'expira' => time() + 7200,
     ];
 }
@@ -226,7 +246,7 @@ function preOrcConfirmar(PDO $pdo, mixed $codigo): void
 function preOrcAutorizado(): ?array
 {
     $contato = $_SESSION['pre_orc_contato'] ?? null;
-    if (!$contato || $contato['expira'] <= time()) {
+    if (!$contato || $contato['expira'] <= time() || (PRE_ORC_VERIFICAR_EMAIL && empty($contato['verificacao_email']))) {
         unset($_SESSION['pre_orc_contato']);
         return null;
     }

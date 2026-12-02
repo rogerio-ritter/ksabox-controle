@@ -1,5 +1,81 @@
 # Pré-orçamento de módulos
 
+## Catálogo dinâmico e configurações independentes
+
+PDF/impressão e e-mail usam o mesmo modelo resumido para cliente e Comercial:
+tipos de módulo, quantidades, valores por módulo, subtotais, frete e total.
+Não apresentam a descrição nem os preços dos componentes item a item.
+Essa apresentação também vale ao gerar documentos de propostas antigas.
+
+O catálogo agora usa cadastros de **Tipos de Módulo**, **Categorias** e
+**Unidades de Preço** no menu Pré-Orçamento. Cada cadastro tem ativo/inativo.
+Categorias podem permitir uma ou várias escolhas e usam uma unidade de preço
+com base por módulo, m² de piso ou m² de parede. Os nomes são editáveis sem
+alterar a fórmula de cálculo.
+
+No simulador público e no Comercial, o módulo de 18 m² abre inicialmente para
+configuração. Ele só entra no total depois de **Adicionar ao orçamento**.
+É possível cancelar essa configuração, adicionar outros tipos, repetir o mesmo
+tipo com componentes diferentes, editar, duplicar e retirar módulos. Componentes
+opcionais podem ser retirados diretamente do cartão ou desmarcados na edição.
+O chassi continua obrigatório enquanto o módulo for mantido.
+
+Os preços são editados por tipo de módulo, nas quatro faixas. Um componente sem
+as quatro faixas preenchidas não aparece naquele tipo; preço zero preenchido é
+válido. Um tipo precisa de um chassi ativo com preços completos para aparecer.
+Novos tipos são cadastrados inicialmente inativos para permitir preparar preços.
+Alterar a unidade de uma categoria ou a base de uma unidade exige confirmação
+e retira os preços dos componentes afetados até serem preenchidos novamente.
+
+A faixa considera a área total de todas as configurações confirmadas; adicionar
+ou retirar um módulo pode alterar os preços das outras configurações. Áreas
+fracionárias são aceitas e os cálculos monetários usam centavos inteiros.
+
+### Migração desta versão
+
+PHP 8.1 ou superior e PDO MySQL são necessários. A migração suporta MySQL 8.0+
+(produção informada: 8.0.46) e MariaDB. Faça backup do banco.
+Na instalação local/CLI, execute `php orcamento/instalar.php`. Para uma base que
+já tenha o pré-orçamento instalado, `php orcamento/migrar-modulos.php` executa
+somente a migração do catálogo dinâmico.
+
+Na hospedagem com FTP, envie os arquivos em uma janela de manutenção e acesse
+`/orcamento/migracao.php` autenticado como administrador. Essa página cria as
+tabelas necessárias, importa o catálogo existente e atualiza o pré-cadastro.
+São necessários também `docs/modulos-schema.sql`,
+`docs/instalar-pre-orcamento.sql`, `docs/instalar-orcamento-comercial.sql` e
+`docs/atualizar-pre-cadastro.sql`. Não execute o setup geral nesta atualização.
+
+A migração pode ser repetida. Ela preserva os preços atuais, inclusive
+personalizações e inativos, e não recalcula propostas antigas. Os documentos
+novos usam uma lista versionada de configurações; o histórico também lê o
+formato anterior. A tabela JSON antiga é mantida para compatibilidade e backup,
+mas os componentes e seus preços passam a ser editados nas tabelas novas.
+
+Os campos novos dos contatos são migrados por `migrar-contatos.php`, consultando
+`INFORMATION_SCHEMA` antes de usar `ADD COLUMN`; assim não dependem da sintaxe
+`ADD COLUMN IF NOT EXISTS` do MariaDB. O SQL manual de pré-cadastro também foi
+adaptado para os dois servidores. `tests/mysql-compat.php` testa a migração e a
+persistência em um banco temporário isolado; use `TEST_MYSQL_DSN`,
+`TEST_MYSQL_USER` e `TEST_MYSQL_PASS` para indicar uma instância de testes.
+Não configure esse teste com credenciais de produção.
+
+Consulte `FTP-PRE-CADASTRO.txt` para a lista acumulada de arquivos. Envie também
+`orcamento/vendor/` se as dependências do Composer ainda não estiverem no
+servidor. Não copie `.env`, `tmp/`, `tests/` ou backups para a hospedagem.
+
+### Verificações automatizadas
+
+`php tests/pre-orcamento.php` verifica regras, persistência, histórico e
+concorrência usando transações revertidas no banco local. Para os testes de DOM,
+instale jsdom com `npm install --prefix tmp/js-tests --ignore-scripts jsdom`,
+configure `NODE_PATH` para `tmp/js-tests/node_modules` e execute
+`node tests/simulador.cjs`. Defina `TEST_PHP` se necessário para indicar o PHP.
+Esses testes não fazem envio real de e-mail.
+`node tests/http.cjs` verifica também os formulários administrativos, os preços,
+a API e o PDF pelo servidor PHP local temporário. Cria cadastros identificados
+como TEST-REF e os remove ao concluir; execute somente no ambiente local.
+
 O simulador público está em `/orcamento/`. No painel, **Pré-orçamento → Orçamentos** abre a lista de pré-orçamentos salvos e o detalhe de cada composição. **Pré-orçamento → Cadastros** lista nome, e-mail e telefone dos contatos. As duas listas exigem login. **Pré-orçamento → Preços do Pré-orçamento** fica disponível para administradores.
 
 ## Instalação
@@ -17,9 +93,18 @@ O comando usa a conexão da aplicação e cria as tabelas de catálogo, contatos
 
 Em uma instalação que já tem o pré-orçamento, importe também `instalar-orcamento-comercial.sql` no banco da aplicação. Ele habilita o perfil **Comercial** e cria o histórico dos representantes. Em **Cadastros → Usuários**, um administrador pode cadastrar as contas com esse perfil.
 
-O representante entra em `/orcamento-comercial/`, preenche os dados do cliente e monta a proposta com o mesmo catálogo. A área mostra os valores por componente durante o cálculo. Em **Meus orçamentos**, cada representante consulta as propostas que salvou. PDFs e e-mails apresentam os componentes, os valores por módulo e o total. O simulador público também apresenta os componentes sem seus preços individuais.
+O representante entra em `/orcamento-comercial/`, preenche os dados do cliente e monta a proposta com o mesmo catálogo. A área mostra os valores por componente durante o cálculo. Em **Meus orçamentos**, cada representante consulta as propostas que salvou. PDFs e e-mails dos dois perfis apresentam somente o resumo dos módulos, quantidades, valores e total, sem listar componentes. O simulador público apresenta os componentes durante a configuração, sem seus preços individuais.
 
 ## Acesso e envio de e-mail
+
+A confirmação por código foi reativada para a publicação
+(`PRE_ORC_VERIFICAR_EMAIL = true` em `orcamento/fluxo.php`). Contatos novos e
+contatos criados durante a suspensão (`origem = cadastro`) precisam confirmar o
+código antes de acessar o configurador. A confirmação atualiza a origem do contato.
+Sessões abertas durante a suspensão precisam se identificar novamente.
+Clientes ativos já reconhecidos e contatos anteriormente confirmados mantêm o
+fluxo de reconhecimento existente. O envio do código e da proposta depende da
+configuração de e-mail de produção; o teste local simula o transporte.
 
 - O visitante informa nome, e-mail e telefone e marca a autorização. O sistema reconhece e-mails dos clientes ativos e dos contatos que já concluíram o acesso. Os demais recebem um código temporário. Cada sessão pública pode salvar e enviar os próprios pré-orçamentos.
 - Configure `PRE_ORC_EMAIL_REMETENTE` no `.env` de produção com um endereço autorizado pela hospedagem. Quando `PRE_ORC_SMTP_HOST` está definido, o módulo usa SMTP autenticado para enviar o código e a proposta com PDF. Sem essa variável, usa `mail()` do PHP.

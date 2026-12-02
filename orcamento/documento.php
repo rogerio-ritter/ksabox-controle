@@ -27,7 +27,8 @@ function preOrcGerarPdf(array $proposta, array $dados, bool $comercial = false):
             body { color: #222720; font: 10pt 'DejaVu Sans', sans-serif; }
             header { border-bottom: 1px solid #dedfd5; padding-bottom: 14pt; margin-bottom: 16pt; }
             h1 { font-size: 21pt; margin: 10pt 0 2pt; }
-            h2 { font-size: 12pt; margin: 15pt 0 4pt; }
+            h2 { font-size: 12pt; margin: 15pt 0 4pt; page-break-after: avoid; }
+            tr { page-break-inside: avoid; }
             p { margin: 3pt 0; }
             .meta, .nota { color: #52594f; }
             table { width: 100%; border-collapse: collapse; table-layout: fixed; }
@@ -46,20 +47,17 @@ function preOrcGerarPdf(array $proposta, array $dados, bool $comercial = false):
         </header>
         <p><strong><?= h($contato['nome']) ?></strong></p>
         <p><?= h($contato['email']) ?> · <?= h($contato['telefone']) ?></p>
-        <p>Área total de <?= (int) $dados['area'] ?> m² · Faixa <?= (int) $dados['faixa'] ?></p>
+        <p>Área total de <?= h(preOrcArea($dados['area'])) ?> m² · Faixa <?= (int) $dados['faixa'] ?></p>
         <?php if (isset($dados['nome_tabela'])): ?>
         <p><strong>Tabela de preços:</strong> <?= h($dados['nome_tabela']) ?></p>
         <?php endif; ?>
 
-        <?php foreach ($dados['modulos'] as $area => $modulo): ?>
-        <h2><?= (int) $modulo['quantidade'] ?> × módulo de <?= (int) $area ?> m²</h2>
+        <?php foreach (preOrcModulosHistorico($dados) as $indice => $modulo): ?>
+        <h2><?= h(preg_replace('/\s*m(?:²|2)(?![\p{L}\p{N}])/u', 'm2', $modulo['nome_tipo'])) ?> - Quantidade: <?= (int) $modulo['quantidade'] ?></h2>
         <table>
-            <thead><tr><th scope="col">Componentes do módulo</th></tr></thead>
+            <thead><tr><th scope="col">Valor por módulo, sem frete</th><th scope="col">Subtotal da configuração</th></tr></thead>
             <tbody>
-            <?php foreach ($modulo['itens'] as $item): ?>
-                <tr><td><?= h($item['nome']) ?></td></tr>
-            <?php endforeach; ?>
-                <tr><th><?= moneyBr($modulo['unitario'] / 100) ?> por módulo, sem frete</th></tr>
+                <tr><td><?= moneyBr($modulo['unitario'] / 100) ?></td><td><?= moneyBr($modulo['unitario']*$modulo['quantidade']/100) ?></td></tr>
             </tbody>
         </table>
         <?php endforeach; ?>

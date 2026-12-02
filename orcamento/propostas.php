@@ -3,90 +3,7 @@
 require_once __DIR__ . '/fluxo.php';
 require_once __DIR__ . '/documento.php';
 
-function preOrcCompor(array $catalogo, mixed $entrada, mixed $uf): array
-{
-    if (!is_array($entrada) || !is_string($uf) || ($uf !== '' && !in_array($uf, PRE_ORC_UFS, true))) {
-        throw new PreOrcErro('Confira a configuração dos módulos e da entrega.', 422);
-    }
-    $modulos = [];
-    $areaTotal = 0;
-    $quantidadeTotal = 0;
-    foreach (PRE_ORC_MODELOS as $area => $_) {
-        $modelo = $entrada[$area] ?? null;
-        $quantidade = $modelo['quantidade'] ?? null;
-        $escolhas = $modelo['selecionados'] ?? null;
-        if (!is_int($quantidade) || $quantidade < 0 || $quantidade > 9999 || !is_array($escolhas)) {
-            throw new PreOrcErro('Informe quantidades inteiras entre 0 e 9.999.', 422);
-        }
-        if (!$quantidade) continue;
-        $chassi = $modelo['chassi'] ?? null;
-        if (!is_string($chassi) || empty($catalogo['chassis'][$chassi]['ativo'])) {
-            throw new PreOrcErro("Selecione um chassi disponível para o módulo de $area m². Se necessário, recarregue a página.", 422);
-        }
-        $areaTotal += $quantidade * $area;
-        $quantidadeTotal += $quantidade;
-        $selecionados = [];
-        $grupos = [];
-        foreach ($escolhas as $id) {
-            $item = is_string($id) ? ($catalogo['itens'][$id] ?? null) : null;
-            if (!$item || !$item['ativo']) {
-                throw new PreOrcErro('Um item selecionado está indisponível. Recarregue a página.', 422);
-            }
-            $grupo = $item['grupo'];
-            if (isset($selecionados[$id]) || ($grupo !== 'adicionais' && isset($grupos[$grupo]))) {
-                throw new PreOrcErro('Escolha até um item por categoria em cada módulo.', 422);
-            }
-            $selecionados[$id] = $item;
-            $grupos[$grupo] = true;
-        }
-        $modulos[$area] = ['quantidade' => $quantidade, 'chassi' => $chassi, 'selecionados' => $selecionados];
-    }
-    if (!$modulos) {
-        throw new PreOrcErro('Adicione pelo menos um módulo.', 422);
-    }
-
-    $faixa = 0;
-    foreach (PRE_ORC_LIMITES as $limite) {
-        if ($areaTotal > $limite) $faixa++;
-    }
-
-    $total = 0;
-    foreach ($modulos as $area => &$modulo) {
-        $chassi = $catalogo['chassis'][$modulo['chassi']];
-        $itens = [['id' => 'chassi-' . $modulo['chassi'], 'nome' => $chassi['nome'], 'unitario' => $chassi['precos'][$area][$faixa]]];
-        foreach ($modulo['selecionados'] as $id => $item) {
-            $taxa = $item['precos'][$area][$faixa];
-            $unidade = PRE_ORC_GRUPOS[$item['grupo']][1];
-            $valor = match ($unidade) {
-                'm² de parede' => intdiv($taxa * PRE_ORC_MODELOS[$area] + 50, 100),
-                'm² de piso' => $taxa * $area,
-                default => $taxa,
-            };
-            $itens[] = ['id' => (string) $id, 'nome' => $item['nome'], 'unitario' => $valor];
-        }
-        unset($modulo['selecionados'], $modulo['chassi']);
-        $modulo['itens'] = $itens;
-        $modulo['unitario'] = array_sum(array_column($itens, 'unitario'));
-        $total += $modulo['unitario'] * $modulo['quantidade'];
-    }
-    unset($modulo);
-
-    $frete = null;
-    if ($uf !== '') {
-        $regra = $catalogo['fretes'][$uf] ?? $catalogo['fretes']['outros'];
-        $frete = $regra['tipo'] === 'cotar' ? null : $regra['precos'][$faixa] * ($regra['tipo'] === 'modulo' ? $quantidadeTotal : 1);
-        $total += $frete ?? 0;
-    }
-    if ($total > 9007199254740991) {
-        throw new PreOrcErro('O total excede o limite do simulador. Reduza as quantidades.', 422);
-    }
-
-    return [
-        'versao_catalogo' => $catalogo['versao'], 'nome_tabela' => $catalogo['nome_tabela'], 'modulos' => $modulos,
-        'area' => $areaTotal, 'faixa' => $faixa + 1, 'destino' => $uf,
-        'frete' => $frete, 'total' => $total,
-    ];
-}
+require_once __DIR__.'/calculo.php';
 
 function preOrcBuscarProposta(PDO $pdo, array $acesso, string $referencia): ?array
 {
@@ -113,17 +30,30 @@ function preOrcContatoComercial(mixed $entrada): array
         }
         $contato[$campo] = $valor;
     }
+    if (!filter_var($contato['email'],FILTER_VALIDATE_EMAIL)) throw new PreOrcErro('Informe um e-mail válido para o cliente.',422);
     return $contato;
 }
 
 function preOrcSalvarProposta(PDO $pdo, array $acesso, array $entrada, string $referencia): array
 {
+    $propria=!$pdo->inTransaction();
+    if ($propria) $pdo->beginTransaction();
+    try {
+        $salva=preOrcSalvarPropostaInterna($pdo,$acesso,$entrada,$referencia);
+        if ($propria) $pdo->commit();
+        return $salva;
+    } catch (Throwable $e) { if ($propria && $pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+}
+
+function preOrcSalvarPropostaInterna(PDO $pdo, array $acesso, array $entrada, string $referencia): array
+{
     $existente = preOrcBuscarProposta($pdo, $acesso, $referencia);
     if ($existente) return $existente;
 
+    if (($entrada['versao_formato'] ?? null) !== 2) throw new PreOrcErro('Atualize a página para usar o novo configurador.',409);
     $catalogo = carregarCatalogoPreOrcamento($pdo);
     if (!$catalogo || ($entrada['versao'] ?? null) !== $catalogo['versao']) {
-        throw new PreOrcErro('Os preços foram atualizados. Recarregue a página para montar o orçamento com os valores atuais.', 409);
+        throw new PreOrcErro('O catálogo foi atualizado. Use Atualizar catálogo e revise as configurações antes de concluir.', 409);
     }
     $dados = preOrcCompor($catalogo, $entrada['modulos'] ?? null, $entrada['uf'] ?? null);
     if (isset($acesso['usuario_id'])) {
@@ -133,7 +63,7 @@ function preOrcSalvarProposta(PDO $pdo, array $acesso, array $entrada, string $r
             VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE id = id');
         $chave = [$acesso['usuario_id']];
     } else {
-        $dados['contato'] = array_intersect_key($acesso, array_flip(['nome', 'email', 'telefone', 'consentimento_em']));
+        $dados['contato'] = array_intersect_key($acesso, array_flip(['nome', 'email', 'telefone', 'cidade', 'uf', 'como_conheceu', 'consentimento_em']));
         $dados['contato']['consentimento_versao'] = PRE_ORC_CONSENTIMENTO_VERSAO;
         preOrcLimitar($pdo, 'proposta-sessao', $acesso['sessao'], 40, 3600);
         $stmt = $pdo->prepare('INSERT INTO pre_orcamento_propostas (contato_id, sessao, referencia, dados, total_centavos)
@@ -151,22 +81,20 @@ function preOrcNumero(int $id, bool $comercial = false): string
     return ($comercial ? 'PC-' : 'PO-') . str_pad((string) $id, 6, '0', STR_PAD_LEFT);
 }
 
-function preOrcTextoProposta(string $numero, array $dados): string
+function preOrcTextoProposta(string $numero, array $dados, bool $comercial = false): string
 {
     $linhas = [
         'Olá, ' . $dados['contato']['nome'] . '.', '',
         "Segue seu pré-orçamento $numero da Ksabox.", '',
-        "Área do projeto: {$dados['area']} m² · Faixa {$dados['faixa']}",
+        'Área do projeto: '.preOrcArea($dados['area'])." m² · Faixa {$dados['faixa']}",
     ];
     if (isset($dados['nome_tabela'])) {
         $linhas[] = "Tabela de preços: {$dados['nome_tabela']}";
     }
-    foreach ($dados['modulos'] as $area => $modulo) {
+    foreach (preOrcModulosHistorico($dados) as $modulo) {
         $linhas[] = '';
-        $linhas[] = "{$modulo['quantidade']} × módulo de $area m² · " . moneyBr($modulo['unitario'] / 100) . ' por módulo, sem frete';
-        foreach ($modulo['itens'] as $item) {
-            $linhas[] = '  ' . $item['nome'];
-        }
+        $linhas[] = "{$modulo['quantidade']} × {$modulo['nome_tipo']} · " . moneyBr($modulo['unitario'] / 100) . ' por módulo, sem frete';
+        $linhas[] = 'Subtotal da configuração: '.moneyBr($modulo['unitario']*$modulo['quantidade']/100);
     }
     $destino = $dados['destino'];
     $frete = $dados['frete'];
@@ -209,7 +137,7 @@ function preOrcEnviarProposta(PDO $pdo, array $acesso, string $referencia): void
 
     try {
         $pdf = preOrcGerarPdf($proposta, $dados, $comercial);
-        preOrcEnviarEmail($email, "Pré-orçamento $numero | Ksabox", preOrcTextoProposta($numero, $dados), $pdf, "$numero.pdf");
+        preOrcEnviarEmail($email, "Pré-orçamento $numero | Ksabox", preOrcTextoProposta($numero, $dados, $comercial), $pdf, "$numero.pdf");
     } catch (Throwable $e) {
         $pdo->prepare("UPDATE $tabela SET email_tentativa_em = NULL WHERE id = ?")->execute([$proposta['id']]);
         throw $e;

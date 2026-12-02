@@ -61,7 +61,7 @@ require_once __DIR__ . '/../layout/header.php';
         <div><dt class="text-gray-500 dark:text-gray-400">Telefone</dt><dd><?= h($contato['telefone']) ?></dd></div>
         <div><dt class="text-gray-500 dark:text-gray-400">Salvo em</dt><dd><?= h(dateTimeBr($proposta['criado_em'])) ?></dd></div>
         <div><dt class="text-gray-500 dark:text-gray-400">Envio por e-mail</dt><dd><?= $proposta['email_enviado_em'] ? h(dateTimeBr($proposta['email_enviado_em'])) : 'Sem envio' ?></dd></div>
-        <div><dt class="text-gray-500 dark:text-gray-400">Área do projeto</dt><dd><?= (int) $dados['area'] ?> m² · Faixa <?= (int) $dados['faixa'] ?></dd></div>
+        <div><dt class="text-gray-500 dark:text-gray-400">Área do projeto</dt><dd><?= h(preOrcArea($dados['area'])) ?> m² · Faixa <?= (int) $dados['faixa'] ?></dd></div>
         <?php if (isset($dados['nome_tabela'])): ?>
         <div><dt class="text-gray-500 dark:text-gray-400">Tabela de preços</dt><dd><?= h($dados['nome_tabela']) ?></dd></div>
         <?php endif; ?>
@@ -69,9 +69,9 @@ require_once __DIR__ . '/../layout/header.php';
 </section>
 
 <div class="grid gap-4 lg:grid-cols-2 mb-4">
-    <?php foreach ($dados['modulos'] as $area => $modulo): ?>
+    <?php foreach (preOrcModulosHistorico($dados) as $indice => $modulo): ?>
     <section class="rounded-xl shadow-sm bg-white dark:bg-gray-800 p-4">
-        <h3 class="font-semibold mb-3"><?= (int) $modulo['quantidade'] ?> × módulo de <?= (int) $area ?> m²</h3>
+        <h3 class="font-semibold mb-3"><?= $indice+1 ?>. <?= (int) $modulo['quantidade'] ?> × <?= h($modulo['nome_tipo']) ?></h3>
         <dl class="divide-y divide-gray-200 dark:divide-gray-700 text-sm">
             <?php foreach ($modulo['itens'] as $item): ?>
             <div class="flex justify-between gap-4 py-2">
@@ -83,6 +83,7 @@ require_once __DIR__ . '/../layout/header.php';
                 <dt>Total por módulo</dt>
                 <dd class="whitespace-nowrap"><?= moneyBr($modulo['unitario'] / 100) ?></dd>
             </div>
+            <div class="flex justify-between gap-4 py-2 font-semibold"><dt>Subtotal da configuração</dt><dd><?= moneyBr($modulo['unitario']*$modulo['quantidade']/100) ?></dd></div>
         </dl>
     </section>
     <?php endforeach; ?>
@@ -99,7 +100,10 @@ require_once __DIR__ . '/../layout/header.php';
     </div>
 </dl>
 <?php else: ?>
-<h2 class="mb-4 text-xl font-semibold">Pré-orçamentos realizados</h2>
+<div class="mb-6">
+    <h2 class="text-xl font-semibold text-gray-800 dark:text-white">Orçamentos do Pré-orçamento</h2>
+    <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Consulte as propostas salvas e os detalhes de cada pré-orçamento.</p>
+</div>
 <div class="rounded-xl shadow-sm bg-white dark:bg-gray-800">
     <div class="overflow-x-auto">
         <table class="w-full text-sm text-left">

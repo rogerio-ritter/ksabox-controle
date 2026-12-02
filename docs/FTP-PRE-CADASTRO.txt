@@ -1,0 +1,132 @@
+MANIFESTO ACUMULADO — REFATORAÇÃO DO PRÉ-ORÇAMENTO
+
+Status: implementado e migrado no ambiente local. Não publicado por FTP.
+Pacote final desta entrega: pacote-ftp-ksabox-2026-12-02-mysql8.zip.
+Esta revisão substitui o pacote anterior para suportar o MySQL 8.0.46 informado.
+Enviar o CONTEÚDO da pasta publicar/ para a raiz da aplicação no servidor.
+LEIA-ME-FTP.txt e MANIFESTO-SHA256.csv ficam fora de publicar/ e servem de guia.
+Este manifesto inclui pré-cadastro, layout administrativo e catálogo dinâmico.
+Preservar a estrutura de pastas ao transferir os arquivos.
+
+ARQUIVOS ALTERADOS
+  layout/sidebar.php
+  orcamento/api.php
+  orcamento/cadastros.php
+  orcamento/catalogo.php
+  orcamento/documento.php
+  orcamento/fluxo.php
+  orcamento/index.php
+  orcamento/instalar.php
+  orcamento/orcamentos.php
+  orcamento/precos.php
+  orcamento/propostas.php
+  orcamento/simulador.css
+  orcamento/simulador.js
+  docs/PRE_ORCAMENTO.md
+
+ARQUIVOS NOVOS
+  orcamento/admin-catalogo.php
+  orcamento/calculo.php
+  orcamento/categorias.php
+  orcamento/configurador.php
+  orcamento/migracao.php
+  orcamento/migrar-modulos.php
+  orcamento/migrar-contatos.php
+  orcamento/modelo.php
+  orcamento/tipos.php
+  orcamento/unidades.php
+  docs/atualizar-pre-cadastro.sql
+  docs/modulos-schema.sql
+  docs/FTP-PRE-CADASTRO.txt
+
+DEPENDÊNCIAS QUE TAMBÉM DEVEM ESTAR NO SERVIDOR
+  docs/instalar-pre-orcamento.sql
+  docs/instalar-orcamento-comercial.sql
+  orcamento/composer.json e orcamento/composer.lock (já existentes)
+  orcamento/vendor/ completo, gerado com composer install --no-dev
+
+As dependências do Composer foram instaladas localmente, sem mudar o lock.
+Se o servidor já tiver o mesmo vendor completo, não é necessário reenviá-lo.
+O pacote inclui orcamento/ completo (código e vendor, sem o arquivo local de teste)
+e orcamento-comercial/ completo, inclusive os adaptadores que não foram alterados.
+Também inclui dependências compartilhadas para evitar versões incompatíveis:
+  includes/auth.php, includes/db.php e includes/functions.php
+  layout/header.php e layout/footer.php (além de sidebar.php já listado)
+  index.php, login.php e logout.php
+  cadastros/usuarios/api.php e cadastros/usuarios/index.php
+  assets/js/global.js
+  assets/img/logo.png, assets/img/logo-orc.svg, assets/img/favicon.svg
+  assets/img/simbolo_ksabox.png
+São arquivos de suporte da versão atualizada do projeto. Faça backup deles
+também antes de substituir. A relação exata do ZIP está em MANIFESTO-SHA256.csv.
+
+DOCUMENTAÇÃO E TESTES — GUARDAR LOCALMENTE
+  refatoracao.md
+  tests/ (verificações automatizadas; não enviar para produção)
+
+MUDANÇAS INCLUÍDAS
+  - Migração do pré-cadastro compatível com MySQL 8.0 e MariaDB.
+    A versão web/CLI consulta INFORMATION_SCHEMA antes de adicionar campos.
+    O SQL manual também verifica a existência das colunas antes de alterá-las.
+    Arquivos: migrar-contatos.php, migracao.php, instalar.php e
+    docs/atualizar-pre-cadastro.sql.
+  - Seleção do tipo de módulo por botões de rádio no cliente e no Comercial.
+    Arquivos: orcamento/configurador.php, orcamento/simulador.js e simulador.css.
+  - Título do módulo no PDF: Módulo de 18m2 - Quantidade: 1 (documento.php).
+  - PDF/impressão e e-mail com o mesmo resumo para cliente e Comercial:
+    tipo de módulo, quantidade, valor por módulo, subtotal, frete e total.
+    Sem nomes ou valores individuais de componentes, inclusive em propostas antigas.
+    Arquivos desta alteração: orcamento/documento.php e orcamento/propostas.php.
+  - Confirmação por código de e-mail REATIVADA para a publicação.
+    Contatos novos e os cadastrados durante a suspensão recebem código.
+    Clientes ativos reconhecidos e contatos confirmados mantêm o fluxo existente.
+    Sessões abertas durante a suspensão precisam se identificar novamente.
+    Controle: PRE_ORC_VERIFICAR_EMAIL = true em orcamento/fluxo.php.
+  - Cidade, UF e Como conheceu a Ksabox obrigatórios no pré-cadastro.
+  - Preços, Orçamentos e Cadastros no layout do painel; Simulador em nova aba.
+  - Tipos de Módulo, Categorias e Unidades de Preço com ativo/inativo.
+  - Preços por tipo de módulo, sem novas colunas para cada tipo.
+  - Módulo de 18 m² aberto inicialmente para configuração, com quantidade 1.
+  - Confirmar ou cancelar o módulo em configuração.
+  - Várias configurações do mesmo tipo, editar, duplicar e retirar módulos.
+  - Retirar componentes opcionais do cartão ou desmarcá-los na edição.
+  - Mesmo configurador para cliente e Comercial.
+  - Resumo, histórico, PDF e e-mail adaptados, preservando propostas antigas.
+
+PUBLICAÇÃO FUTURA — HOSPEDAGEM COM FTP
+1. Confirmar PHP 8.1+ e MySQL 8.0+ ou MariaDB. Fazer backup do banco e arquivos.
+2. Reservar uma janela de manutenção para evitar uso de versões misturadas.
+3. Enviar o conjunto completo acima, inclusive os scripts SQL e dependências.
+   Não publicar apenas o JavaScript ou apenas as telas.
+4. Entrar no sistema como administrador e acessar /orcamento/migracao.php.
+   Confirmar o backup já realizado e executar a atualização. A migração cria
+   as tabelas, importa o catálogo atual e atualiza o pré-cadastro.
+   Alternativa com CLI: php orcamento/instalar.php.
+5. Conferir os novos cadastros, preços por tipo, simulador público, Comercial,
+   histórico e PDF. Liberar o acesso depois dessas verificações.
+6. Conferir o recebimento real do código e do orçamento por e-mail usando uma
+   caixa de teste sua. O .env do servidor deve ter remetente/SMTP válidos e
+   APP_URL com a URL de produção. Preservar as credenciais de banco e e-mail.
+
+A migração pode ser repetida sem reimportar por cima de alterações posteriores.
+Tipos iniciais: 18 e 27 m²; áreas de parede: 63,50 e 80,87 m².
+O catálogo personalizado, inativos e preços existentes são importados do banco
+do próprio servidor. O banco local não deve ser copiado sobre o servidor.
+
+TIPOS NOVOS E TROCA DE BASE
+  Cadastre o tipo, informe preços de chassis/componentes nas quatro faixas e
+  ative-o. Sem chassi ativo com preços completos, o tipo não aparece no site.
+  Trocar a unidade de categoria ou base de unidade exige revisar seus preços;
+  os preços dos itens afetados são retirados até novo preenchimento.
+
+NÃO ENVIAR
+  .env, includes/config.php, tmp/, backups, tests/, refatoracao.md ou setup.php desta máquina.
+  Preservar o .env e includes/config.php existentes no servidor.
+  setup.php já tinha alteração local anterior e não integra esta refatoração.
+  O ZIP atualizacao-pre-cadastro.zip pertence à primeira etapa e está desatualizado.
+  Usar somente pacote-ftp-ksabox-2026-12-02-mysql8.zip nesta entrega.
+  O pacote sem o sufixo mysql8 também foi substituído e não deve ser utilizado.
+
+RETORNO EM CASO DE PROBLEMA
+  Manter arquivos e backup de banco da mesma versão. Interromper novas gravações
+  durante uma reversão. Não apagar o catálogo legado ou as propostas históricas.

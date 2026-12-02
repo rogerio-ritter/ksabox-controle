@@ -6,7 +6,7 @@ require_once __DIR__ . '/../includes/functions.php';
 const PRE_ORC_MODELOS = [18 => 6350, 27 => 8087]; // Área de parede em centésimos de m².
 const PRE_ORC_UFS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'];
 const PRE_ORC_FRETES = ['modulo' => 'Por módulo', 'entrega' => 'Por entrega', 'cotar' => 'A cotar'];
-const PRE_ORC_FAIXAS = ['18 a 90 m²', '91 a 216 m²', '217 a 720 m²', 'Acima de 720 m²'];
+const PRE_ORC_FAIXAS = ['Até 90 m²', 'Acima de 90 até 216 m²', 'Acima de 216 até 720 m²', 'Acima de 720 m²'];
 const PRE_ORC_LIMITES = [90, 216, 720];
 const PRE_ORC_GRUPOS = [
     'parede' => ['Paredes', 'm² de parede'],
@@ -95,23 +95,42 @@ function atualizarFormatoPreOrcamento(array $catalogo): array
 
 function carregarCatalogoPreOrcamento(PDO $pdo): ?array
 {
-    $registro = $pdo->query('SELECT dados, versao FROM pre_orcamento_catalogo WHERE id = 1')->fetch();
+    $propria=!$pdo->inTransaction();
+    if ($propria) $pdo->beginTransaction();
+    try {
+    $registro = $pdo->query('SELECT dados, versao FROM pre_orcamento_catalogo WHERE id = 1 LOCK IN SHARE MODE')->fetch();
     if (!$registro) {
+        if ($propria) $pdo->commit();
         return null;
     }
 
     $catalogo = json_decode($registro['dados'], true, 512, JSON_THROW_ON_ERROR);
     $catalogo['versao'] = (int) $registro['versao'];
-    return atualizarFormatoPreOrcamento($catalogo);
+    $resultado=preOrcCarregarModelo($pdo, atualizarFormatoPreOrcamento($catalogo));
+    if ($propria) $pdo->commit();
+    return $resultado;
+    } catch (Throwable $e) { if ($propria && $pdo->inTransaction()) $pdo->rollBack(); throw $e; }
 }
 
 function salvarCatalogoPreOrcamento(PDO $pdo, array $catalogo, int $versao): bool
 {
     unset($catalogo['versao']);
-    $stmt = $pdo->prepare('UPDATE pre_orcamento_catalogo SET dados = ?, versao = versao + 1 WHERE id = 1 AND versao = ?');
-    $stmt->execute([json_encode($catalogo, JSON_THROW_ON_ERROR), $versao]);
-    return $stmt->rowCount() === 1;
+    $propria=!$pdo->inTransaction();
+    if ($propria) $pdo->beginTransaction();
+    try {
+        $registro=$pdo->query('SELECT dados, versao FROM pre_orcamento_catalogo WHERE id=1 FOR UPDATE')->fetch();
+        if ((int)$registro['versao'] !== $versao) { if ($propria) $pdo->rollBack(); return false; }
+        preOrcGravarComponentes($pdo,$catalogo);
+        $legado=json_decode($registro['dados'],true,512,JSON_THROW_ON_ERROR);
+        $legado['fretes']=$catalogo['fretes'];
+        $legado['nome_tabela']=$catalogo['nome_tabela'];
+        $pdo->prepare('UPDATE pre_orcamento_catalogo SET dados=?, versao=versao+1 WHERE id=1')->execute([json_encode($legado,JSON_THROW_ON_ERROR)]);
+        if ($propria) $pdo->commit();
+        return true;
+    } catch (Throwable $e) { if ($propria && $pdo->inTransaction()) $pdo->rollBack(); throw $e; }
 }
+
+require_once __DIR__.'/modelo.php';
 
 function valorPreOrcamento(mixed $valor, string $campo): int
 {

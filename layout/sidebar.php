@@ -62,6 +62,9 @@ function sidebarLink(string $href, string $icon, string $label, string $currentU
         <p class="px-3 pt-4 pb-1 text-xs font-semibold text-gray-500 uppercase tracking-wider">Pré-orçamento</p>
         <?php if (isAdmin()): ?>
         <?= sidebarLink(APP_URL . '/orcamento/precos.php', 'fas fa-calculator', 'Preços do Pré-orçamento', $currentUrl) ?>
+        <?= sidebarLink(APP_URL . '/orcamento/tipos.php', 'fas fa-cubes', 'Tipos de Módulo', $currentUrl) ?>
+        <?= sidebarLink(APP_URL . '/orcamento/categorias.php', 'fas fa-tags', 'Categorias', $currentUrl) ?>
+        <?= sidebarLink(APP_URL . '/orcamento/unidades.php', 'fas fa-ruler', 'Unidades de Preço', $currentUrl) ?>
         <?php endif; ?>
         <?= sidebarLink(APP_URL . '/orcamento/orcamentos.php', 'fas fa-file-invoice', 'Orçamentos', $currentUrl) ?>
         <?= sidebarLink(APP_URL . '/orcamento/cadastros.php', 'fas fa-address-book', 'Cadastros', $currentUrl) ?>

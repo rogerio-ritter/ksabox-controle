@@ -1,0 +1,81 @@
+KSABOX — TRANSFERÊNCIA POR FTP — 02/12/2026
+
+PACOTE: pacote-ftp-ksabox-2026-12-02-mysql8.zip
+Substitui o pacote anterior, preparado antes da informação sobre o MySQL.
+
+1. ANTES DE COMEÇAR
+Faça backup completo do banco de PRODUÇÃO e dos arquivos atuais do servidor.
+Confirme PHP 8.1 ou superior. Migração adaptada para MySQL 8.0 (produção: 8.0.46)
+e compatível também com MariaDB. Os novos campos são adicionados somente quando
+não existem, consultando INFORMATION_SCHEMA, sem ADD COLUMN IF NOT EXISTS.
+O PHP precisa de PDO MySQL, DOM, mbstring e OpenSSL para os recursos do módulo.
+Reserve um período sem uso para não misturar versões durante a substituição.
+
+2. O QUE TRANSFERIR
+Descompacte o ZIP no seu computador. No cliente FTP, entre na pasta publicar/.
+Transfira O CONTEÚDO de publicar/ para a raiz da aplicação no servidor, mantendo
+as pastas orcamento/, orcamento-comercial/, includes/, layout/, assets/ etc.
+Não crie uma pasta publicar dentro do site. Substitua os arquivos correspondentes.
+Não apague as outras pastas/arquivos que já existem no servidor.
+O pacote inclui as bibliotecas vendor necessárias para PDF e e-mail.
+
+O .env e includes/config.php não estão no pacote: preserve os do servidor.
+Não copie o banco local, os backups ou o ZIP antigo atualizacao-pre-cadastro.zip.
+O MANIFESTO-SHA256.csv contém os arquivos enviados, seus tamanhos e hashes.
+docs/FTP-PRE-CADASTRO.txt detalha as alterações e arquivos de suporte.
+
+3. ATUALIZAR O BANCO DO PRÓPRIO SERVIDOR
+Depois do envio, entre como administrador e acesse a página da aplicação:
+  /orcamento/migracao.php
+Por exemplo, se a aplicação estiver em https://seu-dominio/sistema, use:
+  https://seu-dominio/sistema/orcamento/migracao.php
+
+Confirme que o backup já foi feito e clique em Executar atualização.
+A migração cria as tabelas e importa o catálogo existente do servidor, incluindo
+preços personalizados e inativos. Não substitui o banco por dados desta máquina.
+Pode ser repetida sem sobrescrever os cadastros já migrados.
+Não execute o setup.php geral nesta atualização.
+Alternativa para quem tem SSH: php orcamento/instalar.php.
+
+4. E-MAIL — VALIDAÇÃO REATIVADA
+Novos contatos e os criados durante a suspensão precisam confirmar o código.
+Sessões do período sem confirmação precisam se identificar novamente.
+O SMTP deve estar configurado no .env DE PRODUÇÃO antes de liberar o site.
+Confira com o provedor da caixa postal o host, a porta e a segurança corretos.
+
+Chaves de configuração (preencha com as credenciais reais apenas no servidor):
+  APP_URL=https://seu-dominio/caminho-da-aplicacao
+  PRE_ORC_EMAIL_REMETENTE=endereco-autorizado-pelo-provedor
+  PRE_ORC_SMTP_HOST=servidor-smtp-do-provedor
+  PRE_ORC_SMTP_PORTA=465
+  PRE_ORC_SMTP_SEGURANCA=ssl
+  PRE_ORC_SMTP_USUARIO=usuario-da-caixa
+  PRE_ORC_SMTP_SENHA=senha-da-caixa
+
+Para porta 587, o provedor normalmente indica tls em vez de ssl.
+Preserve as chaves DB_* e demais configurações existentes. Não envie senhas
+por mensagens nem use esses textos de exemplo literalmente como credenciais.
+O modo de teste local e o código 1234 NÃO fazem parte do pacote.
+Sem SMTP configurado, só há envio se o provedor suportar mail() do PHP e um
+PRE_ORC_EMAIL_REMETENTE válido estiver definido.
+
+5. CONFERÊNCIA ANTES DE LIBERAR
+- Conferir clientes, usuários, orçamentos antigos e preços personalizados.
+- Conferir os novos cadastros e a indicação ativo/inativo.
+- Usar uma caixa de teste sua para receber o código, rejeitar um código incorreto
+  e confirmar o correto; depois montar um orçamento como cliente.
+- Montar outro como Comercial, incluindo duas configurações do mesmo tipo.
+- Conferir retirada de itens/módulos, totais e PDF resumido dos dois perfis.
+- Solicitar o envio da proposta à caixa de teste e conferir o PDF recebido.
+- Atualizar a página sem cache se o navegador ainda mostrar os controles antigos.
+
+Os testes de compatibilidade executaram criação, migração, repetição, preservação
+de preços/contatos/propostas e gravação de orçamentos em MySQL 8.4.7 local isolado.
+O servidor MySQL 8.0.46 de produção não foi acessado durante essa preparação.
+Os testes locais validaram o fluxo com envio simulado, não a entrega pelo SMTP
+de produção. Essa entrega precisa ser conferida na hospedagem.
+
+SE OCORRER UM ERRO
+Mantenha o acesso em manutenção e anote a mensagem apresentada. Preserve os
+backups e não importe o banco local. Qualquer retorno deve manter arquivos e
+banco compatíveis; não restaure um backup sobre novas gravações sem analisá-las.

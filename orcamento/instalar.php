@@ -51,8 +51,15 @@ $stmt->execute([json_encode(atualizarFormatoPreOrcamento([]), JSON_THROW_ON_ERRO
 $registro = $pdo->query('SELECT dados, versao FROM pre_orcamento_catalogo WHERE id = 1')->fetch();
 $catalogo = json_decode($registro['dados'], true, 512, JSON_THROW_ON_ERROR);
 $atualizado = atualizarFormatoPreOrcamento($catalogo);
-if ($atualizado !== $catalogo && !salvarCatalogoPreOrcamento($pdo, $atualizado, (int) $registro['versao'])) {
-    fwrite(STDERR, "O catálogo mudou durante a instalação. Execute novamente.\n");
-    exit(1);
+if ($atualizado !== $catalogo) {
+    $stmt=$pdo->prepare('UPDATE pre_orcamento_catalogo SET dados=?, versao=versao+1 WHERE id=1 AND versao=?');
+    $stmt->execute([json_encode($atualizado,JSON_THROW_ON_ERROR),(int)$registro['versao']]);
+    if (!$stmt->rowCount()) { fwrite(STDERR,"O catálogo mudou. Execute novamente.\n"); exit(1); }
 }
+require_once __DIR__.'/migrar-contatos.php';
+preOrcMigrarContatos($pdo);
+require_once __DIR__.'/migrar-modulos.php';
+preOrcMigrarModulos($pdo);
+$pdo->exec(file_get_contents(__DIR__.'/../docs/instalar-orcamento-comercial.sql'));
+
 echo "Catálogo do pré-orçamento disponível. Preços já cadastrados foram preservados.\n";

@@ -41,6 +41,26 @@ h2 { font-size: 1.25rem; letter-spacing: -.025em; margin-bottom: 1rem; }
 .panel { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: clamp(1rem, 3vw, 1.75rem); }
 .entrega { margin-top: 1.25rem; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; }
 .dados-cliente { margin-bottom: 1.25rem; }
+.seletor-modulo { display: flex; align-items: end; flex-wrap: wrap; gap: 1rem; margin-top: 1rem; }
+.seletor-modulo > div { flex: 1; min-width: min(100%, 240px); }
+.seletor-modulo fieldset { flex: 1; min-width: 0; border: 0; padding: 0; margin: 0; }
+.seletor-modulo legend { color: var(--muted); font-size: .88rem; font-weight: 600; margin-bottom: .5rem; }
+.tipos-modulo-opcoes { display: flex; flex-wrap: wrap; gap: .75rem; }
+.tipo-modulo-opcao { display: flex; align-items: center; gap: .6rem; min-height: 44px; margin: 0; padding: .6rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); cursor: pointer; }
+.tipo-modulo-opcao:has(input:checked) { border-color: var(--accent); background: var(--soft); color: var(--accent); }
+.tipo-modulo-opcao input { width: 1.15rem; height: 1.15rem; min-height: 0; padding: 0; margin: 0; accent-color: var(--accent); }
+.seletor-modulo fieldset:disabled { opacity: .65; }
+.editor-modulo, .lista-orcamento { margin-top: 1.25rem; }
+.configuracoes { display: grid; gap: 1rem; }
+.configuracao h3 { margin: 0; font-size: 1.15rem; }
+.configuracao ul { padding-left: 1.25rem; }
+.configuracao li { margin-block: .4rem; }
+.configuracao li button { margin-left: .65rem; font-size: .85rem; }
+.configuracao .subtotal { font-weight: 700; color: var(--accent); margin-block: 1rem; }
+.configuracao details { margin-top: 1rem; }
+.configuracao summary { cursor: pointer; }
+.comparativo-linha { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; padding-block: .4rem; border-bottom: 1px solid var(--line); }
+.rascunho-aviso { color: var(--muted); font-size: .875rem; }
 .model-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
 .model { min-width: 0; margin: 0; padding: 1rem; border: 1px solid var(--line); border-radius: 12px; }
 .panel.model { padding: clamp(1rem, 2.5vw, 1.5rem); border-radius: 18px; }

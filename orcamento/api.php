@@ -10,7 +10,9 @@ try {
         header('Allow: POST');
         throw new PreOrcErro('Método não permitido.', 405);
     }
-    $entrada = json_decode(file_get_contents('php://input', false, null, 0, 65537), true);
+    $corpo=file_get_contents('php://input', false, null, 0, 262145);
+    if (strlen($corpo)>262144) throw new PreOrcErro('O orçamento excede o limite de tamanho. Reduza as configurações.',413);
+    $entrada = json_decode($corpo, true);
     if (!is_array($entrada)) throw new PreOrcErro('Envie uma configuração válida.', 422);
     preOrcVerificarToken($entrada['csrf'] ?? null);
     $comercial = isset($usuarioComercial);
@@ -22,6 +24,13 @@ try {
     }
 
     $pdo = db(true);
+    if (($entrada['acao'] ?? null)==='catalogo') {
+        $c=preOrcCatalogoDisponivel(carregarCatalogoPreOrcamento($pdo));
+        jsonResponse(['success'=>true,'catalogo'=>[
+            'tipos'=>(object)$c['tipos'],'categorias'=>(object)$c['categorias'],'unidades'=>(object)$c['unidades'],
+            'itens'=>(object)$c['itens'],'chassis'=>(object)$c['chassis'],'fretes'=>$c['fretes'],'versao'=>$c['versao']
+        ]]);
+    }
     if (($entrada['acao'] ?? null) === 'salvar') {
         $proposta = preOrcSalvarProposta($pdo, $acesso, $entrada, $referencia);
         jsonResponse([
@@ -36,7 +45,8 @@ try {
     }
     throw new PreOrcErro('Ação inválida.', 422);
 } catch (PreOrcErro $e) {
-    jsonResponse(['success' => false, 'message' => $e->getMessage()], $e->getCode());
+    jsonResponse(['success' => false, 'message' => $e->getMessage(),
+        'atualizar_catalogo'=>$e->getCode()===409 && (str_contains($e->getMessage(),'catálogo') || str_contains($e->getMessage(),'novo configurador'))], $e->getCode());
 } catch (Throwable $e) {
     error_log('Pré-orçamento: ' . $e->getMessage());
     jsonResponse(['success' => false, 'message' => 'Não foi possível concluir a operação. Tente novamente.'], 503);
