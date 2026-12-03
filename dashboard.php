@@ -5,74 +5,40 @@
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db.php';
 require_once __DIR__ . '/includes/functions.php';
-requireLogin();
+requireLogin(permitirComercial: true);
 
 $pageTitle = 'Dashboard';
+$comercial = isComercial();
+$filtroAutor = filtroAutorOrcamento();
+$filtroProduto = $comercial ? 'AND disponivel_comercial = 1' : '';
 
 try {
     $pdo = db();
 
     /* ── Contadores gerais ─────────────────────────────────── */
     $clientes   = (int) $pdo->query("SELECT COUNT(*) FROM clientes  WHERE ativo = 1")->fetchColumn();
-    $produtos   = (int) $pdo->query("SELECT COUNT(*) FROM produtos  WHERE ativo = 1")->fetchColumn();
-    $totalOrc   = (int) $pdo->query("SELECT COUNT(*) FROM orcamentos")->fetchColumn();
+    $produtos   = (int) $pdo->query("SELECT COUNT(*) FROM produtos WHERE ativo = 1 $filtroProduto")->fetchColumn();
+    $totalOrc   = (int) $pdo->query("SELECT COUNT(*) FROM orcamentos o WHERE 1=1 $filtroAutor")->fetchColumn();
 
     /* ── Orçamentos — financeiro ───────────────────────────── */
     $totalAprovado = (float) $pdo->query(
-        "SELECT COALESCE(SUM(total_geral),0) FROM orcamentos WHERE status='Aprovado'"
+        "SELECT COALESCE(SUM(total_geral),0) FROM orcamentos o WHERE status='Aprovado' $filtroAutor"
     )->fetchColumn();
 
     $orcMes = $pdo->query(
         "SELECT COUNT(*) AS qtd, COALESCE(SUM(total_geral),0) AS valor
-         FROM orcamentos
-         WHERE DATE_FORMAT(data_criacao,'%Y-%m') = DATE_FORMAT(CURDATE(),'%Y-%m')"
+         FROM orcamentos o
+         WHERE DATE_FORMAT(data_criacao,'%Y-%m') = DATE_FORMAT(CURDATE(),'%Y-%m') $filtroAutor"
     )->fetch();
 
     $ticketMedio = $pdo->query(
-        "SELECT COALESCE(AVG(total_geral),0) FROM orcamentos WHERE status='Aprovado'"
+        "SELECT COALESCE(AVG(total_geral),0) FROM orcamentos o WHERE status='Aprovado' $filtroAutor"
     )->fetchColumn();
-
-    /* ── Estoque ──────────────────────────────────────────── */
-    $estoqueRow = $pdo->query(
-        "SELECT COUNT(*) AS total,
-                SUM(CASE WHEN e.quantidade > 0 THEN 1 ELSE 0 END) AS com_saldo,
-                COALESCE(SUM(e.quantidade * cp.valor_unitario),0) AS valor_total
-         FROM produtos p
-         LEFT JOIN estoque e ON e.produto_id = p.id
-         LEFT JOIN custo_produtos cp ON cp.produto_id = p.id
-         WHERE p.ativo = 1"
-    )->fetch();
 
     /* ── Alertas ──────────────────────────────────────────── */
     // Orçamentos enviados sem resposta (aguardando)
     $orcAguardando = (int) $pdo->query(
-        "SELECT COUNT(*) FROM orcamentos WHERE status = 'Enviado'"
-    )->fetchColumn();
-
-    // Orçamentos vencendo nos próximos 7 dias (status não terminal)
-    $orcVencendo = $pdo->query(
-        "SELECT o.id, o.numero, c.nome AS cliente_nome, o.validade, o.total_geral
-         FROM orcamentos o
-         JOIN clientes c ON c.id = o.cliente_id
-         WHERE o.status NOT IN ('Aprovado','Rejeitado','Cancelado')
-           AND o.validade IS NOT NULL
-           AND o.validade BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 7 DAY)
-         ORDER BY o.validade ASC
-         LIMIT 5"
-    )->fetchAll();
-
-    // Produtos sem estoque (zerado ou negativo)
-    $prodSemEstoque = $pdo->query(
-        "SELECT p.nome, COALESCE(e.quantidade, 0) AS saldo
-         FROM produtos p
-         LEFT JOIN estoque e ON e.produto_id = p.id
-         WHERE p.ativo = 1 AND COALESCE(e.quantidade, 0) <= 0
-         ORDER BY p.nome LIMIT 5"
-    )->fetchAll();
-    $totalSemEstoque = (int) $pdo->query(
-        "SELECT COUNT(*) FROM produtos p
-         LEFT JOIN estoque e ON e.produto_id = p.id
-         WHERE p.ativo = 1 AND COALESCE(e.quantidade, 0) <= 0"
+        "SELECT COUNT(*) FROM orcamentos o WHERE status = 'Enviado' $filtroAutor"
     )->fetchColumn();
 
     /* ── Últimos 10 orçamentos ────────────────────────────── */
@@ -81,18 +47,19 @@ try {
                 o.data_criacao, o.total_geral, o.status, o.validade
          FROM orcamentos o
          JOIN clientes c ON c.id = o.cliente_id
+         WHERE 1=1 $filtroAutor
          ORDER BY o.created_at DESC LIMIT 10"
     )->fetchAll();
 
     /* ── Dados para gráfico de linha (6 meses) ────────────── */
     $meses = []; $valoresMeses = []; $contagensMeses = [];
     for ($i = 5; $i >= 0; $i--) {
-        $ts   = strtotime("-$i months");
+        $ts   = strtotime("first day of -$i months");
         $meses[]    = date('M/y', $ts);
         $ym         = date('Y-m', $ts);
         $stmt = $pdo->prepare(
             "SELECT COUNT(*) AS qtd, COALESCE(SUM(total_geral),0) AS valor
-             FROM orcamentos WHERE DATE_FORMAT(data_criacao,'%Y-%m')=?"
+             FROM orcamentos o WHERE DATE_FORMAT(data_criacao,'%Y-%m')=? $filtroAutor"
         );
         $stmt->execute([$ym]);
         $row = $stmt->fetch();
@@ -104,23 +71,64 @@ try {
     $statusLabels = ['Rascunho','Enviado','Aprovado','Rejeitado','Cancelado'];
     $statusCounts = [];
     foreach ($statusLabels as $s) {
-        $stmt = $pdo->prepare("SELECT COUNT(*) FROM orcamentos WHERE status=?");
+        $stmt = $pdo->prepare("SELECT COUNT(*) FROM orcamentos o WHERE status=? $filtroAutor");
         $stmt->execute([$s]);
         $statusCounts[] = (int) $stmt->fetchColumn();
     }
 
-    /* ── Gráfico de barras — estoque por categoria ─────────── */
-    $estoqueCateg = $pdo->query(
-        "SELECT c.nome AS categoria,
-                COUNT(DISTINCT p.id) AS total,
-                SUM(CASE WHEN COALESCE(e.quantidade,0) > 0 THEN 1 ELSE 0 END) AS com_saldo
-         FROM categorias c
-         JOIN produtos p ON p.categoria_id = c.id AND p.ativo = 1
-         LEFT JOIN estoque e ON e.produto_id = p.id
-         WHERE c.ativo = 1
-         GROUP BY c.id, c.nome
-         ORDER BY total DESC LIMIT 6"
-    )->fetchAll();
+    $orcVencendo = $estoqueCateg = [];
+    $totalSemEstoque = 0;
+    if (!$comercial) {
+        /* ── Estoque ──────────────────────────────────────────── */
+        $estoqueRow = $pdo->query(
+            "SELECT COUNT(*) AS total,
+                    SUM(CASE WHEN e.quantidade > 0 THEN 1 ELSE 0 END) AS com_saldo,
+                    COALESCE(SUM(e.quantidade * cp.valor_unitario),0) AS valor_total
+             FROM produtos p
+             LEFT JOIN estoque e ON e.produto_id = p.id
+             LEFT JOIN custo_produtos cp ON cp.produto_id = p.id
+             WHERE p.ativo = 1"
+        )->fetch();
+
+        // Orçamentos vencendo nos próximos 7 dias (status não terminal)
+        $orcVencendo = $pdo->query(
+            "SELECT o.id, o.numero, c.nome AS cliente_nome, o.validade, o.total_geral
+             FROM orcamentos o
+             JOIN clientes c ON c.id = o.cliente_id
+             WHERE o.status NOT IN ('Aprovado','Rejeitado','Cancelado')
+               AND o.validade IS NOT NULL
+               AND o.validade BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 7 DAY)
+             ORDER BY o.validade ASC
+             LIMIT 5"
+        )->fetchAll();
+
+        // Produtos sem estoque (zerado ou negativo)
+        $prodSemEstoque = $pdo->query(
+            "SELECT p.nome, COALESCE(e.quantidade, 0) AS saldo
+             FROM produtos p
+             LEFT JOIN estoque e ON e.produto_id = p.id
+             WHERE p.ativo = 1 AND COALESCE(e.quantidade, 0) <= 0
+             ORDER BY p.nome LIMIT 5"
+        )->fetchAll();
+        $totalSemEstoque = (int) $pdo->query(
+            "SELECT COUNT(*) FROM produtos p
+             LEFT JOIN estoque e ON e.produto_id = p.id
+             WHERE p.ativo = 1 AND COALESCE(e.quantidade, 0) <= 0"
+        )->fetchColumn();
+
+        /* ── Gráfico de barras — estoque por categoria ─────────── */
+        $estoqueCateg = $pdo->query(
+            "SELECT c.nome AS categoria,
+                    COUNT(DISTINCT p.id) AS total,
+                    SUM(CASE WHEN COALESCE(e.quantidade,0) > 0 THEN 1 ELSE 0 END) AS com_saldo
+             FROM categorias c
+             JOIN produtos p ON p.categoria_id = c.id AND p.ativo = 1
+             LEFT JOIN estoque e ON e.produto_id = p.id
+             WHERE c.ativo = 1
+             GROUP BY c.id, c.nome
+             ORDER BY total DESC LIMIT 6"
+        )->fetchAll();
+    }
 
     $dbOk = true;
 } catch (Exception $e) {
@@ -193,7 +201,7 @@ require_once __DIR__ . '/layout/header.php';
 </div>
 
 <!-- ── Métricas secundárias (linha 2) ─────────────────────────── -->
-<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+<div class="grid grid-cols-2 <?= $comercial ? '' : 'lg:grid-cols-4' ?> gap-4 mb-6">
 
     <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-5">
         <div class="flex items-center justify-between mb-1">
@@ -213,6 +221,7 @@ require_once __DIR__ . '/layout/header.php';
         <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">por orçamento aprovado</p>
     </div>
 
+    <?php if (!$comercial): ?>
     <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-5">
         <div class="flex items-center justify-between mb-1">
             <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Estoque</p>
@@ -230,6 +239,7 @@ require_once __DIR__ . '/layout/header.php';
         <p class="text-lg font-bold text-blue-600 dark:text-blue-400"><?= moneyBr($estoqueRow['valor_total']) ?></p>
         <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">itens c/ custo calculado</p>
     </div>
+    <?php endif; ?>
 </div>
 
 <!-- ── Gráficos ────────────────────────────────────────────────── -->
@@ -265,11 +275,11 @@ require_once __DIR__ . '/layout/header.php';
 <!-- ── Alertas e atenção ───────────────────────────────────────── -->
 <?php
 $temAlerta = $orcAguardando > 0 || count($orcVencendo) > 0 || $totalSemEstoque > 0;
-if ($temAlerta):
+if ($comercial || $temAlerta):
 ?>
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
 
-    <?php if ($orcAguardando > 0): ?>
+    <?php if ($comercial || $orcAguardando > 0): ?>
     <div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-xl p-4">
         <div class="flex items-center gap-2 mb-2">
             <i class="fas fa-paper-plane text-blue-500"></i>
@@ -284,7 +294,7 @@ if ($temAlerta):
     </div>
     <?php endif; ?>
 
-    <?php if (count($orcVencendo) > 0): ?>
+    <?php if (!$comercial && $orcVencendo): ?>
     <div class="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-xl p-4">
         <div class="flex items-center gap-2 mb-2">
             <i class="fas fa-clock text-yellow-500"></i>
@@ -304,7 +314,7 @@ if ($temAlerta):
     </div>
     <?php endif; ?>
 
-    <?php if ($totalSemEstoque > 0): ?>
+    <?php if (!$comercial && $totalSemEstoque > 0): ?>
     <div class="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl p-4">
         <div class="flex items-center gap-2 mb-2">
             <i class="fas fa-exclamation-triangle text-red-500"></i>
@@ -398,6 +408,7 @@ if ($temAlerta):
                     class="flex items-center gap-3 p-3 rounded-lg bg-blue-50 dark:bg-blue-900/20 hover:bg-blue-100 dark:hover:bg-blue-900/40 text-blue-700 dark:text-blue-300 transition-colors text-sm font-medium">
                     <i class="fas fa-plus-circle w-5 text-center"></i> Novo Orçamento
                 </a>
+                <?php if (!$comercial): ?>
                 <a href="<?= APP_URL ?>/estoque/entrada/index.php"
                     class="flex items-center gap-3 p-3 rounded-lg bg-green-50 dark:bg-green-900/20 hover:bg-green-100 dark:hover:bg-green-900/40 text-green-700 dark:text-green-300 transition-colors text-sm font-medium">
                     <i class="fas fa-arrow-down w-5 text-center"></i> Entrada de Estoque
@@ -406,14 +417,17 @@ if ($temAlerta):
                     class="flex items-center gap-3 p-3 rounded-lg bg-orange-50 dark:bg-orange-900/20 hover:bg-orange-100 dark:hover:bg-orange-900/40 text-orange-700 dark:text-orange-300 transition-colors text-sm font-medium">
                     <i class="fas fa-arrow-up w-5 text-center"></i> Saída de Estoque
                 </a>
+                <?php endif; ?>
                 <a href="<?= APP_URL ?>/cadastros/clientes/index.php"
                     class="flex items-center gap-3 p-3 rounded-lg bg-purple-50 dark:bg-purple-900/20 hover:bg-purple-100 dark:hover:bg-purple-900/40 text-purple-700 dark:text-purple-300 transition-colors text-sm font-medium">
                     <i class="fas fa-user-plus w-5 text-center"></i> Novo Cliente
                 </a>
+                <?php if (!$comercial): ?>
                 <a href="<?= APP_URL ?>/cadastros/produtos/index.php"
                     class="flex items-center gap-3 p-3 rounded-lg bg-indigo-50 dark:bg-indigo-900/20 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 transition-colors text-sm font-medium">
                     <i class="fas fa-box w-5 text-center"></i> Novo Produto
                 </a>
+                <?php endif; ?>
             </div>
         </div>
 

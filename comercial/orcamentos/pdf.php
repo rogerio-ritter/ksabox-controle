@@ -5,8 +5,9 @@
  */
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../includes/functions.php';
-requireLogin();
+requireLogin(permitirComercial: true);
 
+$filtroAutor = filtroAutorOrcamento();
 $id = (int)($_GET['id'] ?? 0);
 if (!$id) { header('Location: index.php'); exit; }
 
@@ -17,15 +18,16 @@ $stmt = db()->prepare("
            c.telefone AS cliente_tel,
            c.endereco, c.numero AS end_numero, c.complemento,
            c.bairro, c.cidade, c.uf, c.cep,
-           tp.nome AS tabela_nome
+           tp.nome AS tabela_nome, u.nome AS autor_nome, u.email AS autor_email, u.telefone AS autor_telefone
     FROM orcamentos o
     JOIN clientes c   ON c.id  = o.cliente_id
     JOIN tabela_precos tp ON tp.id = o.tabela_preco_id
-    WHERE o.id = ?
+    LEFT JOIN usuarios u ON u.id = o.usuario_id
+    WHERE o.id = ? $filtroAutor
 ");
 $stmt->execute([$id]);
 $orc = $stmt->fetch();
-if (!$orc) { header('Location: index.php'); exit; }
+if (!$orc) { http_response_code(404); exit('Orçamento não encontrado.'); }
 
 /* ── Itens ── */
 $stmt2 = db()->prepare("
@@ -197,6 +199,9 @@ tbody td.center { text-align:center; }
         </div>
         <div class="info-box">
             <div class="sec-label">Detalhes</div>
+            <p><strong>Elaborado por:</strong> <?= h($orc['autor_nome'] ?? '—') ?></p>
+            <p><strong>Email:</strong> <?= h($orc['autor_email'] ?? '—') ?></p>
+            <p><strong>Telefone:</strong> <?= h($orc['autor_telefone'] ?: '—') ?></p>
             <p><strong>Data de emissão:</strong> <?= dateBr($orc['data_criacao']) ?></p>
             <p><strong>Válido até:</strong> <?= dateBr($orc['validade']) ?: '—' ?></p>
            <!-- <p><strong>Tabela de Preço:</strong> <?= h($orc['tabela_nome']) ?></p> -->

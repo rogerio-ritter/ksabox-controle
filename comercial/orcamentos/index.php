@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../includes/functions.php';
-requireLogin();
+requireLogin(permitirComercial: true);
 $pageTitle = 'Orçamentos';
 require_once __DIR__ . '/../../layout/header.php';
 ?>
@@ -50,12 +50,13 @@ require_once __DIR__ . '/../../layout/header.php';
                     <th class="px-4 py-3 font-medium text-gray-500 dark:text-gray-400 w-28 text-center">Data</th>
                     <th class="px-4 py-3 font-medium text-gray-500 dark:text-gray-400 w-28 text-center">Validade</th>
                     <th class="px-4 py-3 font-medium text-gray-500 dark:text-gray-400 text-right">Total Geral</th>
+                    <th class="px-4 py-3 font-medium text-gray-500 dark:text-gray-400">Elaborado por</th>
                     <th class="px-4 py-3 font-medium text-gray-500 dark:text-gray-400 w-32 text-center">Status</th>
                     <th class="px-4 py-3 font-medium text-gray-500 dark:text-gray-400 w-40 text-right">Ações</th>
                 </tr>
             </thead>
             <tbody id="table-body">
-                <tr><td colspan="7" class="px-4 py-10 text-center text-gray-400">
+                <tr><td colspan="8" class="px-4 py-10 text-center text-gray-400">
                     <i class="fas fa-spinner fa-spin mr-2"></i>Carregando...
                 </td></tr>
             </tbody>
@@ -121,7 +122,7 @@ function loadData() {
             const data = json.data || [];
             document.getElementById('count').textContent = `${data.length} orçamento(s)`;
             if (!data.length) {
-                tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-10 text-center text-gray-400 dark:text-gray-500">Nenhum orçamento encontrado.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-10 text-center text-gray-400 dark:text-gray-500">Nenhum orçamento encontrado.</td></tr>';
                 return;
             }
             tbody.innerHTML = data.map(r => {
@@ -132,6 +133,7 @@ function loadData() {
                     <td class="px-4 py-3 text-gray-700 dark:text-gray-300">${esc(r.cliente_nome)}</td>
                     <td class="px-4 py-3 text-center text-gray-500 dark:text-gray-400">${dateBR(r.data_criacao)}</td>
                     <td class="px-4 py-3 text-center ${isVencido(r.validade, r.status) ? 'text-red-500 font-medium' : 'text-gray-500 dark:text-gray-400'}">${dateBR(r.validade)}</td>
+                    <td class="px-4 py-3 text-gray-700 dark:text-gray-300">${esc(r.autor_nome ?? '—')}</td>
                     <td class="px-4 py-3 text-right font-semibold text-gray-800 dark:text-gray-200">${fmtBRL(r.total_geral)}</td>
                     <td class="px-4 py-3 text-center">
                         <button onclick="abrirModalStatus(${r.id},'${esc(r.numero)}','${esc(r.status)}')"
@@ -154,7 +156,7 @@ function loadData() {
                 </tr>`;
             }).join('');
         } catch(e) {
-            tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-8 text-center text-red-400">Erro ao carregar.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-8 text-center text-red-400">Erro ao carregar.</td></tr>';
         }
     }, 200);
 }

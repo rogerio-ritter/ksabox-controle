@@ -67,6 +67,11 @@ require_once __DIR__ . '/../../layout/header.php';
                     class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm bg-white dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
             </div>
             <div>
+                <label for="f-telefone" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Telefone (opcional)</label>
+                <input id="f-telefone" type="tel" maxlength="30" autocomplete="tel"
+                    class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm bg-white dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                     Senha <span id="senha-hint" class="text-xs text-gray-400 font-normal">(obrigatória para novo usuário)</span>
                 </label>
@@ -165,6 +170,7 @@ function openModal(id = 0) {
     document.getElementById('modal-title').textContent = id ? 'Editar Usuário' : 'Novo Usuário';
     document.getElementById('f-nome').value  = '';
     document.getElementById('f-email').value = '';
+    document.getElementById('f-telefone').value = '';
     document.getElementById('f-senha').value = '';
     document.getElementById('f-tipo').value  = 'administrador';
     document.getElementById('f-tema').value  = 'claro';
@@ -174,6 +180,7 @@ function openModal(id = 0) {
         fetch(`api.php?id=${id}`).then(r=>r.json()).then(({data}) => {
             document.getElementById('f-nome').value  = data.nome;
             document.getElementById('f-email').value = data.email;
+            document.getElementById('f-telefone').value = data.telefone ?? '';
             document.getElementById('f-tipo').value  = data.tipo || 'administrador';
             document.getElementById('f-tema').value  = data.tema;
             document.getElementById('f-ativo').checked = data.ativo==1;
@@ -192,7 +199,7 @@ async function saveForm() {
     if (!nome)  { showToast('Nome é obrigatório.','error'); return; }
     if (!email) { showToast('E-mail é obrigatório.','error'); return; }
     if (!id && !senha) { showToast('Senha é obrigatória.','error'); return; }
-    const payload = { id, nome, email, tipo: document.getElementById('f-tipo').value, tema: document.getElementById('f-tema').value, ativo: document.getElementById('f-ativo').checked?1:0 };
+    const payload = { id, nome, email, telefone: document.getElementById('f-telefone').value.trim(), tipo: document.getElementById('f-tipo').value, tema: document.getElementById('f-tema').value, ativo: document.getElementById('f-ativo').checked?1:0 };
     if (senha) payload.senha = senha;
     const btn = document.getElementById('btn-save');
     setLoading(btn, true);

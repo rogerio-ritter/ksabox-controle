@@ -31,6 +31,11 @@ if ($action==='prepare') {
     }
     foreach (['item','chassi'] as $singular) $pdo->prepare('DELETE p FROM pre_orcamento_'.$singular.'_precos p JOIN pre_orcamento_tipos_modulo t ON t.id=p.tipo_id WHERE t.nome=?')->execute([$prefix]);
     foreach (['categorias','unidades_preco','tipos_modulo'] as $table) $pdo->prepare('DELETE FROM pre_orcamento_'.$table.' WHERE nome=?')->execute([$prefix]);
+    $pdo->prepare('DELETE o FROM orcamentos o JOIN clientes c ON c.id=o.cliente_id WHERE c.nome=?')->execute([$prefix]);
+    $pdo->prepare('DELETE FROM clientes WHERE nome=?')->execute([$prefix]);
+    $pdo->prepare('DELETE FROM produtos WHERE nome IN (?, ?, ?)')->execute([$prefix . ' disponível', $prefix . ' serviço', $prefix . ' interno']);
+    $pdo->prepare('DELETE FROM categorias WHERE nome=?')->execute([$prefix]);
+    $pdo->prepare('DELETE FROM tabela_precos WHERE nome=?')->execute([$prefix]);
     $pdo->prepare('DELETE FROM usuarios WHERE nome=?')->execute([$prefix]);
     $pdo->exec('UPDATE pre_orcamento_catalogo SET versao=versao+1 WHERE id=1');
     $pdo->commit();

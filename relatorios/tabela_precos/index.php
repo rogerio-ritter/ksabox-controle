@@ -1,7 +1,8 @@
 <?php
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../includes/functions.php';
-requireLogin();
+requireLogin(permitirComercial: true);
+$comercial = isComercial();
 $pageTitle = 'Relatório de Tabela de Preços';
 require_once __DIR__ . '/../../layout/header.php';
 ?>
@@ -31,10 +32,14 @@ require_once __DIR__ . '/../../layout/header.php';
 <div id="no-precos-warning" class="hidden bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-700 rounded-xl p-4 mb-5 flex items-start gap-3">
     <i class="fas fa-exclamation-triangle text-yellow-500 mt-0.5"></i>
     <div>
+        <?php if ($comercial): ?>
+        <p class="text-sm font-medium text-yellow-800 dark:text-yellow-300">Nenhum produto disponível para os filtros selecionados.</p>
+        <?php else: ?>
         <p class="text-sm font-medium text-yellow-800 dark:text-yellow-300">Nenhum produto com formação de preço cadastrada.</p>
         <p class="text-xs text-yellow-600 dark:text-yellow-400 mt-0.5">
             Acesse <a href="<?= APP_URL ?>/comercial/formacao_preco/index.php" class="underline font-medium">Formação de Preço</a> para configurar os preços dos produtos.
         </p>
+        <?php endif; ?>
     </div>
 </div>
 
@@ -71,13 +76,15 @@ require_once __DIR__ . '/../../layout/header.php';
                     <th class="px-4 py-3 font-medium text-gray-500 dark:text-gray-400">Produto</th>
                     <th class="px-4 py-3 font-medium text-gray-500 dark:text-gray-400">Categoria</th>
                     <th class="px-4 py-3 font-medium text-gray-500 dark:text-gray-400 text-center w-16">Unid.</th>
+                    <?php if (!$comercial): ?>
                     <th class="px-4 py-3 font-medium text-gray-500 dark:text-gray-400 text-right w-32">Custo Unit.</th>
                     <th class="px-4 py-3 font-medium text-gray-500 dark:text-gray-400 text-right w-32">Preço Base</th>
                     <th class="px-4 py-3 font-medium text-gray-500 dark:text-gray-400 text-right w-24">Margem %</th>
+                    <?php endif; ?>
                 </tr>
             </thead>
             <tbody id="table-body">
-                <tr><td colspan="7" class="px-4 py-10 text-center text-gray-400">
+                <tr><td colspan="<?= $comercial ? 4 : 7 ?>" class="px-4 py-10 text-center text-gray-400">
                     <i class="fas fa-spinner fa-spin mr-2"></i>Carregando...
                 </td></tr>
             </tbody>
@@ -86,6 +93,8 @@ require_once __DIR__ . '/../../layout/header.php';
 </div>
 
 <script>
+const COMERCIAL = <?= json_encode($comercial) ?>;
+const COLUNAS_FIXAS = COMERCIAL ? 4 : 7;
 let tabelasCache  = [];
 let searchTimeout;
 function esc(s){ return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
@@ -126,7 +135,7 @@ async function loadData() {
                 tabelas.forEach(t => {
                     const o = document.createElement('option');
                     o.value = t.id;
-                    o.textContent = t.nome + ' (×' + parseFloat(t.multiplicador).toFixed(2).replace('.',',') + ')';
+                    o.textContent = t.nome + (COMERCIAL ? '' : ' (×' + parseFloat(t.multiplicador).toFixed(2).replace('.',',') + ')');
                     selTab.appendChild(o);
                 });
             }
@@ -146,25 +155,30 @@ async function loadData() {
                 <th class="px-4 py-3 font-medium text-gray-500 dark:text-gray-400">Produto</th>
                 <th class="px-4 py-3 font-medium text-gray-500 dark:text-gray-400">Categoria</th>
                 <th class="px-4 py-3 font-medium text-gray-500 dark:text-gray-400 text-center w-16">Unid.</th>
+                <?php if (!$comercial): ?>
                 <th class="px-4 py-3 font-medium text-gray-500 dark:text-gray-400 text-right w-32">Custo Unit.</th>
                 <th class="px-4 py-3 font-medium text-gray-500 dark:text-gray-400 text-right w-32">Preço Base</th>
                 <th class="px-4 py-3 font-medium text-gray-500 dark:text-gray-400 text-right w-24">Margem %</th>
+                <?php endif; ?>
                 ${tabelasExibir.map(t => `
                 <th class="px-4 py-3 font-medium text-blue-500 dark:text-blue-400 text-right whitespace-nowrap">
                     ${esc(t.nome)}
+                    <?php if (!$comercial): ?>
                     <span class="text-gray-400 font-normal text-xs ml-1">×${parseFloat(t.multiplicador).toFixed(2).replace('.',',')}</span>
+                    <?php endif; ?>
                 </th>`).join('')}
             </tr>`;
 
             document.getElementById('count').textContent = `${data.length} produto(s)`;
 
             if (!data.length) {
-                const cols = 7 + tabelasExibir.length;
+                const cols = COLUNAS_FIXAS + tabelasExibir.length;
                 tbody.innerHTML = `<tr><td colspan="${cols}" class="px-4 py-10 text-center text-gray-400 dark:text-gray-500">Nenhum produto encontrado.</td></tr>`;
                 return;
             }
 
             tbody.innerHTML = data.map(p => {
+                <?php if (!$comercial): ?>
                 const m = parseFloat(p.perc_margem_liquida) || 0;
                 let margemCls;
                 if (m >= 15)     margemCls = 'text-green-600 dark:text-green-400 font-bold';
@@ -174,9 +188,10 @@ async function loadData() {
                 const custoFmt = p.custo_unitario !== null
                     ? fmtBRL(p.custo_unitario)
                     : '<span class="text-gray-400 text-xs">sem custo</span>';
+                <?php endif; ?>
 
                 const precosCols = tabelasExibir.map(t => {
-                    const preco = p.precos ? p.precos[t.id] : (parseFloat(p.valor_venda) * parseFloat(t.multiplicador));
+                    const preco = p.precos[t.id];
                     return `<td class="px-4 py-3 text-right font-semibold text-blue-600 dark:text-blue-400">${fmtBRL(preco)}</td>`;
                 }).join('');
 
@@ -188,14 +203,16 @@ async function loadData() {
                     <td class="px-4 py-3 font-medium text-gray-800 dark:text-gray-200">${esc(p.produto_nome)}</td>
                     <td class="px-4 py-3 text-gray-500 dark:text-gray-400">${esc(p.categoria_nome||'—')}</td>
                     <td class="px-4 py-3 text-center font-mono text-xs text-gray-500 dark:text-gray-400">${esc(p.unidade_sigla)}</td>
+                    <?php if (!$comercial): ?>
                     <td class="px-4 py-3 text-right text-gray-600 dark:text-gray-400">${custoFmt}</td>
                     <td class="px-4 py-3 text-right font-semibold text-gray-800 dark:text-gray-200">${fmtBRL(p.valor_venda)}</td>
                     <td class="px-4 py-3 text-right ${margemCls}">${fmtPct(m)}</td>
+                    <?php endif; ?>
                     ${precosCols}
                 </tr>`;
             }).join('');
         } catch(e) {
-            const cols = 7 + tabelasCache.length;
+            const cols = COLUNAS_FIXAS + tabelasCache.length;
             tbody.innerHTML = `<tr><td colspan="${cols}" class="px-4 py-8 text-center text-red-400">Erro ao carregar.</td></tr>`;
         }
     }, 200);

@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../includes/functions.php';
-requireLogin();
+requireLogin(permitirComercial: true);
 $pageTitle = 'Clientes';
 require_once __DIR__ . '/../../layout/header.php';
 ?>
@@ -170,7 +170,9 @@ function loadData(q = '') {
                     </td>
                     <td class="px-4 py-3 text-right">
                         <button onclick="openModal(${r.id})" class="text-blue-500 hover:text-blue-700 mr-3"><i class="fas fa-edit"></i></button>
+                        <?php if (!isComercial()): ?>
                         <button onclick="deleteItem(${r.id},'${esc(r.nome)}')" class="text-red-400 hover:text-red-600"><i class="fas fa-trash"></i></button>
+                        <?php endif; ?>
                     </td>
                 </tr>`).join('');
         } catch(e) { tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-red-400">Erro ao carregar.</td></tr>'; }
@@ -229,6 +231,7 @@ async function saveForm() {
     } finally { setLoading(btn,false); }
 }
 
+<?php if (!isComercial()): ?>
 function deleteItem(id, label) {
     confirmDialog('Excluir Cliente', `Deseja excluir "${label}"?`, async () => {
         const res  = await fetch(`api.php?id=${id}`, {method:'DELETE'});
@@ -236,6 +239,7 @@ function deleteItem(id, label) {
         data.success ? (showToast(data.message), loadData()) : showToast(data.message,'error');
     });
 }
+<?php endif; ?>
 
 document.getElementById('modal').addEventListener('click', e => { if (e.target===e.currentTarget) closeModal(); });
 document.addEventListener('keydown', e => { if (e.key==='Escape') closeModal(); });

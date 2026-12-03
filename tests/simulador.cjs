@@ -28,7 +28,11 @@ for (const perfil of ['publico', 'comercial']) {
     assert.equal(state().modulos[0].selecionados[0], 'pir'); checks++;
     d.querySelector('[aria-label="Duplicar: configuração 1"]').click(); value('quantidade-modulo', '2'); click('confirmar-modulo');
     assert.equal(state().modulos.length, 3); assert.notEqual(state().modulos[0].linha_id, state().modulos[2].linha_id); checks += 2;
-    d.querySelector('[aria-label="Retirar Piso SPC 4 mm + manta IXPE 1 mm da configuração 1"]').click();
+    const rotuloPiso = `Retirar ${state().catalogo.itens.piso.nome} da configuração 1`;
+    const retirarPiso = [...d.querySelectorAll('#modulos-orcamento [aria-label]')]
+        .find(botao => botao.getAttribute('aria-label') === rotuloPiso);
+    assert(retirarPiso);
+    retirarPiso.click();
     assert(!state().modulos[0].selecionados.includes('piso')); assert(state().modulos[2].selecionados.includes('piso')); checks += 2;
     d.querySelector('[aria-label="Retirar módulo: configuração 2"]').click(); assert.equal(state().modulos.length, 2); checks++;
     value('tipo-modulo', '27'); click('novo-modulo'); value('quantidade-modulo', '2'); value('categoria-parede', 'pir'); click('confirmar-modulo'); value('uf', 'SC');

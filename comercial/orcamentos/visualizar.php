@@ -1,8 +1,9 @@
 <?php
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../includes/functions.php';
-requireLogin();
+requireLogin(permitirComercial: true);
 
+$filtroAutor = filtroAutorOrcamento();
 $id = (int)($_GET['id'] ?? 0);
 if (!$id) { header('Location: index.php'); exit; }
 
@@ -14,11 +15,11 @@ $stmt = db()->prepare("
     FROM orcamentos o
     JOIN clientes c   ON c.id  = o.cliente_id
     JOIN tabela_precos tp ON tp.id = o.tabela_preco_id
-    WHERE o.id = ?
+    WHERE o.id = ? $filtroAutor
 ");
 $stmt->execute([$id]);
 $orc = $stmt->fetch();
-if (!$orc) { header('Location: index.php'); exit; }
+if (!$orc) { http_response_code(404); exit('Orçamento não encontrado.'); }
 
 $stmt2 = db()->prepare("
     SELECT oi.*, p.nome AS produto_nome, p.unidade_sigla
@@ -152,8 +153,10 @@ $badgeCls = match($orc['status']) {
                     <th class="px-4 py-3 font-medium text-gray-500 dark:text-gray-400 text-center w-20">% Desc.</th>
                     <th class="px-4 py-3 font-medium text-gray-500 dark:text-gray-400 text-right w-32">Vlr c/ Desc.</th>
                     <th class="px-4 py-3 font-medium text-gray-500 dark:text-gray-400 text-right w-32">Vlr Total</th>
+                    <?php if (!isComercial()): ?>
                     <th class="px-4 py-3 font-medium text-gray-500 dark:text-gray-400 text-center w-20">% Mat.</th>
                     <th class="px-4 py-3 font-medium text-gray-500 dark:text-gray-400 text-center w-24">% Margem</th>
+                    <?php endif; ?>
                 </tr>
             </thead>
             <tbody>
@@ -171,8 +174,10 @@ $badgeCls = match($orc['status']) {
                     </td>
                     <td class="px-4 py-3 text-right text-gray-700 dark:text-gray-300"><?= moneyBr($item['valor_com_desconto'] ?? $item['valor_unitario']) ?></td>
                     <td class="px-4 py-3 text-right font-semibold text-gray-800 dark:text-gray-200"><?= moneyBr($item['valor_total']) ?></td>
+                    <?php if (!isComercial()): ?>
                     <td class="px-4 py-3 text-center text-xs text-gray-500 dark:text-gray-400"><?= number_format((float)$item['perc_material'], 1, ',', '.') ?>%</td>
                     <td class="px-4 py-3 text-center text-xs font-semibold <?= $mCls ?>"><?= number_format($pm, 1, ',', '.') ?>%</td>
+                    <?php endif; ?>
                 </tr>
             <?php endforeach; ?>
             </tbody>

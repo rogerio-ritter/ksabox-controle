@@ -98,9 +98,20 @@ require_once __DIR__ . '/../../layout/header.php';
                     class="inp resize-none"></textarea>
             </div>
 
+            <div>
+                <label for="f-tipo-produto" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Tipo de Produto</label>
+                <select id="f-tipo-produto" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm bg-white dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="material">Material</option>
+                    <option value="servico">Serviço</option>
+                </select>
+            </div>
             <div class="flex items-center gap-2">
                 <input id="f-ativo" type="checkbox" checked class="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500">
                 <label for="f-ativo" class="text-sm text-gray-700 dark:text-gray-300">Ativo</label>
+            </div>
+            <div class="flex items-center gap-2">
+                <input id="f-disponivel-comercial" type="checkbox" class="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500">
+                <label for="f-disponivel-comercial" class="text-sm text-gray-700 dark:text-gray-300">Disponível para o comercial</label>
             </div>
         </div>
         <div class="flex justify-end gap-3 px-6 py-4 border-t border-gray-200 dark:border-gray-700">
@@ -175,7 +186,9 @@ function openModal(id = 0) {
     document.getElementById('f-categoria_id').value  = '';
     document.getElementById('f-unidade_sigla').value = '';
     document.getElementById('f-fornecedor_id').value = '';
+    document.getElementById('f-tipo-produto').value = 'material';
     document.getElementById('f-ativo').checked = true;
+    document.getElementById('f-disponivel-comercial').checked = false;
 
     if (id) {
         fetch(`api.php?id=${id}`).then(r=>r.json()).then(({data}) => {
@@ -186,7 +199,9 @@ function openModal(id = 0) {
             document.getElementById('f-referencia').value    = data.referencia||'';
             document.getElementById('f-descricao').value     = data.descricao||'';
             document.getElementById('f-especificacoes').value = data.especificacoes||'';
+            document.getElementById('f-tipo-produto').value = data.tipo_produto;
             document.getElementById('f-ativo').checked = data.ativo==1;
+            document.getElementById('f-disponivel-comercial').checked = data.disponivel_comercial == 1;
             document.getElementById('modal').classList.remove('hidden');
         });
     } else { document.getElementById('modal').classList.remove('hidden'); setTimeout(()=>document.getElementById('f-nome').focus(),50); }
@@ -208,7 +223,9 @@ async function saveForm() {
         referencia: document.getElementById('f-referencia').value,
         descricao: document.getElementById('f-descricao').value,
         especificacoes: document.getElementById('f-especificacoes').value,
-        ativo: document.getElementById('f-ativo').checked?1:0
+        tipo_produto: document.getElementById('f-tipo-produto').value,
+        ativo: document.getElementById('f-ativo').checked?1:0,
+        disponivel_comercial: document.getElementById('f-disponivel-comercial').checked ? 1 : 0
     };
     const btn = document.getElementById('btn-save');
     setLoading(btn, true);

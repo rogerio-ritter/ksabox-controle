@@ -1,24 +1,28 @@
 <?php
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../includes/functions.php';
-requireLogin();
+requireLogin(permitirComercial: true);
 
+$comercial = isComercial();
+$filtroAutor = filtroAutorOrcamento();
 $id        = (int)($_GET['id'] ?? 0);
 $orcamento = null;
 $itensJson = '[]';
 
 if ($id) {
-    $stmt = db()->prepare("SELECT * FROM orcamentos WHERE id = ?");
+    $stmt = db()->prepare("SELECT o.* FROM orcamentos o WHERE o.id = ? $filtroAutor");
     $stmt->execute([$id]);
     $orcamento = $stmt->fetch();
-    if ($orcamento) {
-        $stmt2 = db()->prepare(
-            "SELECT produto_id, quantidade, valor_unitario, perc_desconto, perc_material, perc_margem_liquida
-             FROM orcamento_itens WHERE orcamento_id = ? ORDER BY id"
-        );
-        $stmt2->execute([$id]);
-        $itensJson = json_encode($stmt2->fetchAll(), JSON_UNESCAPED_UNICODE);
-    }
+    if (!$orcamento) { http_response_code(404); exit('Orçamento não encontrado.'); }
+    $camposInternos = $comercial ? '' : ', oi.perc_material';
+    $stmt2 = db()->prepare(
+        "SELECT oi.produto_id, oi.quantidade, oi.valor_unitario, oi.perc_desconto, p.nome AS produto_nome, p.tipo_produto $camposInternos
+         FROM orcamento_itens oi
+         JOIN produtos p ON p.id = oi.produto_id
+         WHERE oi.orcamento_id = ? ORDER BY oi.id"
+    );
+    $stmt2->execute([$id]);
+    $itensJson = json_encode($stmt2->fetchAll(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
 }
 
 $pageTitle = $id ? 'Editar Orçamento' : 'Novo Orçamento';
@@ -105,14 +109,16 @@ require_once __DIR__ . '/../../layout/header.php';
                     <th class="px-3 py-3 font-medium text-gray-500 dark:text-gray-400 w-24 text-center">% Desc.</th>
                     <th class="px-3 py-3 font-medium text-gray-500 dark:text-gray-400 w-32 text-right">Vlr c/ Desc.</th>
                     <th class="px-3 py-3 font-medium text-gray-500 dark:text-gray-400 w-32 text-right">Vlr Total</th>
+                    <?php if (!$comercial): ?>
                     <th class="px-3 py-3 font-medium text-gray-500 dark:text-gray-400 w-24 text-center">% Mat.</th>
                     <th class="px-3 py-3 font-medium text-gray-500 dark:text-gray-400 w-24 text-center">% Margem</th>
+                    <?php endif; ?>
                     <th class="px-3 py-3 w-10"></th>
                 </tr>
             </thead>
             <tbody id="items-tbody">
                 <tr id="row-empty">
-                    <td colspan="10" class="px-4 py-8 text-center text-gray-400 dark:text-gray-500">
+                    <td colspan="<?= $comercial ? 8 : 10 ?>" class="px-4 py-8 text-center text-gray-400 dark:text-gray-500">
                         Nenhum item adicionado. Clique em "Adicionar Item".
                     </td>
                 </tr>
@@ -200,8 +206,9 @@ let items       = [];
 let idxCounter  = 0;
 
 /* ─── Dados PHP injetados (edição) ─── */
+const COMERCIAL  = <?= json_encode($comercial) ?>;
 const EDIT_ID    = <?= $id ?>;
-const EDIT_ORC   = <?= $orcamento ? json_encode($orcamento, JSON_UNESCAPED_UNICODE) : 'null' ?>;
+const EDIT_ORC   = <?= $orcamento ? json_encode($orcamento, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) : 'null' ?>;
 const EDIT_ITENS = <?= $itensJson ?>;
 
 function esc(s){ return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
@@ -221,7 +228,7 @@ async function carregaSelects() {
     selTabela.innerHTML = '<option value="">Selecione...</option>' +
         (json.tabelas || []).map(t => {
             tabelasMap[t.id] = t;
-            return `<option value="${t.id}">${esc(t.nome)} (×${parseFloat(t.multiplicador).toFixed(2)})</option>`;
+            return `<option value="${t.id}">${esc(t.nome)}${COMERCIAL ? '' : ` (×${parseFloat(t.multiplicador).toFixed(2)})`}</option>`;
         }).join('');
 
     const selCli = document.getElementById('f-cliente_id');
@@ -248,7 +255,8 @@ async function carregaSelects() {
                 quantidade:     parseFloat(item.quantidade),
                 valor_unitario: parseFloat(item.valor_unitario),
                 perc_desconto:  parseFloat(item.perc_desconto  || 0),
-                perc_material:  parseFloat(item.perc_material),
+                perc_material:  COMERCIAL ? percentualMaterialComercial(item) : parseFloat(item.perc_material),
+                produto_nome:   item.produto_nome,
             });
         });
         renderItems();
@@ -262,14 +270,23 @@ async function carregaSelects() {
     }
 }
 
+function percentualMaterialComercial(produto) {
+    return produto.tipo_produto === 'servico' ? 0 : 100;
+}
+
+function precoProduto(p, tabelaId) {
+    if (COMERCIAL) return Number(p.precos?.[tabelaId] ?? 0);
+    const multiplicador = parseFloat(tabelasMap[tabelaId]?.multiplicador ?? 1);
+    return Math.round(parseFloat(p.valor_venda) * multiplicador * 100) / 100;
+}
+
 /* ─── Tabela de preço mudou → recalcular preços dos itens ─── */
 function onTabelaChange() {
     const tid  = parseInt(document.getElementById('f-tabela_preco_id').value) || 0;
-    const mult = tabelasMap[tid]?.multiplicador || 1;
     items.forEach(item => {
         const p = produtosMap[item.produto_id];
         if (p) {
-            item.valor_unitario = Math.round(parseFloat(p.valor_venda) * parseFloat(mult) * 100) / 100;
+            item.valor_unitario = precoProduto(p, tid);
         }
     });
     renderItems();
@@ -285,13 +302,12 @@ function onItemProdutoChange(idx) {
     if (pid && produtosMap[pid]) {
         const p    = produtosMap[pid];
         const tid  = parseInt(document.getElementById('f-tabela_preco_id').value) || 0;
-        const mult = tabelasMap[tid]?.multiplicador || 1;
-        item.valor_unitario = Math.round(parseFloat(p.valor_venda) * parseFloat(mult) * 100) / 100;
-        item.perc_material  = parseFloat(p.perc_material);
+        item.valor_unitario = precoProduto(p, tid);
+        item.perc_material  = COMERCIAL ? percentualMaterialComercial(p) : parseFloat(p.perc_material);
         document.getElementById(`iu-${idx}`).value = item.valor_unitario.toFixed(2);
         document.getElementById(`iq-${idx}`).value = item.quantidade || 1;
         document.getElementById(`id-${idx}`).value = '0.00';
-        document.getElementById(`im-${idx}`).value = item.perc_material.toFixed(1);
+        if (!COMERCIAL) document.getElementById(`im-${idx}`).value = item.perc_material.toFixed(1);
         item.quantidade = parseFloat(document.getElementById(`iq-${idx}`).value);
     }
     renderItemCells(idx);
@@ -304,7 +320,7 @@ function onItemChange(idx) {
     item.quantidade     = parseFloat(document.getElementById(`iq-${idx}`).value) || 0;
     item.valor_unitario = parseFloat(document.getElementById(`iu-${idx}`).value) || 0;
     item.perc_desconto  = Math.min(100, Math.max(0,   parseFloat(document.getElementById(`id-${idx}`).value) || 0));
-    item.perc_material  = Math.min(100, Math.max(0,   parseFloat(document.getElementById(`im-${idx}`).value) || 0));
+    if (!COMERCIAL) item.perc_material = Math.min(100, Math.max(0,   parseFloat(document.getElementById(`im-${idx}`).value) || 0));
     renderItemCells(idx);
     calcTotals();
 }
@@ -330,7 +346,7 @@ function calcMargem(vlr, percDesc, pMat, p) {
 function renderItems() {
     const tbody = document.getElementById('items-tbody');
     if (!items.length) {
-        tbody.innerHTML = `<tr id="row-empty"><td colspan="10" class="px-4 py-8 text-center text-gray-400 dark:text-gray-500">
+        tbody.innerHTML = `<tr id="row-empty"><td colspan="<?= $comercial ? 8 : 10 ?>" class="px-4 py-8 text-center text-gray-400 dark:text-gray-500">
             Nenhum item adicionado. Clique em "Adicionar Item".</td></tr>`;
         return;
     }
@@ -347,7 +363,7 @@ function renderItemCells(idx) {
     const percD  = item.perc_desconto || 0;
     const vDisc  = item.valor_unitario * (1 - percD / 100);
     const total  = item.quantidade * vDisc;
-    const margem = calcMargem(item.valor_unitario, percD, item.perc_material, p);
+    const margem = COMERCIAL ? 0 : calcMargem(item.valor_unitario, percD, item.perc_material, p);
     const mCls   = margem >= 15 ? 'text-green-600 dark:text-green-400'
                  : margem >= 5  ? 'text-yellow-600 dark:text-yellow-400'
                  : 'text-red-500 dark:text-red-400';
@@ -371,7 +387,7 @@ function buildRow(item, opts) {
     const percD  = item.perc_desconto || 0;
     const vDisc  = item.valor_unitario * (1 - percD / 100);
     const total  = item.quantidade * vDisc;
-    const margem = calcMargem(item.valor_unitario, percD, item.perc_material, p);
+    const margem = COMERCIAL ? 0 : calcMargem(item.valor_unitario, percD, item.perc_material, p);
     const mCls   = margem >= 15 ? 'text-green-600 dark:text-green-400'
                  : margem >= 5  ? 'text-yellow-600 dark:text-yellow-400'
                  : 'text-red-500 dark:text-red-400';
@@ -384,6 +400,7 @@ function buildRow(item, opts) {
                 class="w-full py-1.5 px-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg
                        bg-white dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500">
                 <option value="">Selecione...</option>
+                ${COMERCIAL && item.produto_id && !p ? `<option selected disabled>${esc(item.produto_nome)} (indisponível)</option>` : ''}
                 ${opts.replace(`value="${item.produto_id}"`, `value="${item.produto_id}" selected`)}
             </select>
         </td>
@@ -410,6 +427,7 @@ function buildRow(item, opts) {
         <td id="it-${item.idx}" class="px-3 py-2 text-right font-semibold text-gray-800 dark:text-gray-200">
             ${fmtBRL(total)}
         </td>
+        <?php if (!$comercial): ?>
         <td class="px-3 py-2">
             <input id="im-${item.idx}" type="number" min="0" max="100" step="0.1"
                 value="${parseFloat(item.perc_material || 0).toFixed(1)}"
@@ -420,6 +438,7 @@ function buildRow(item, opts) {
         <td id="imrg-${item.idx}" class="px-3 py-2 text-center text-xs font-semibold ${p ? mCls : 'text-gray-400'}">
             ${p ? margem.toFixed(1)+'%' : '—'}
         </td>
+        <?php endif; ?>
         <td class="px-3 py-2 text-center">
             <button onclick="removeItem(${item.idx})" class="text-red-400 hover:text-red-600 text-xs">
                 <i class="fas fa-times"></i>
@@ -434,7 +453,7 @@ function addItem() {
         showToast('Nenhum produto com preço formado disponível.', 'warning'); return;
     }
     const idx = ++idxCounter;
-    items.push({ idx, produto_id: 0, quantidade: 1, valor_unitario: 0, perc_desconto: 0, perc_material: 70 });
+    items.push({ idx, produto_id: 0, quantidade: 1, valor_unitario: 0, perc_desconto: 0, perc_material: COMERCIAL ? 100 : 70 });
     renderItems();
     setTimeout(() => document.getElementById(`ip-${idx}`)?.focus(), 50);
 }
@@ -477,7 +496,11 @@ async function salvar() {
     if (!tabelaId)  { showToast('Selecione a tabela de preço.', 'error'); return; }
     if (!items.length) { showToast('Adicione pelo menos um item.', 'error'); return; }
     const itensFiltrados = items.filter(i => i.produto_id && i.quantidade > 0 && i.valor_unitario > 0);
-    if (!itensFiltrados.length) { showToast('Preencha todos os itens corretamente.', 'error'); return; }
+    if (COMERCIAL && items.some(i => i.produto_id && !produtosMap[i.produto_id])) {
+        showToast('Substitua ou remova os produtos indisponíveis para o comercial.', 'error');
+        return;
+    }
+    if (!itensFiltrados.length || (COMERCIAL && itensFiltrados.length !== items.length)) { showToast('Preencha todos os itens corretamente.', 'error'); return; }
 
     const payload = {
         id:                 EDIT_ID,
@@ -496,7 +519,7 @@ async function salvar() {
             quantidade:     i.quantidade,
             valor_unitario: i.valor_unitario,
             perc_desconto:  i.perc_desconto  || 0,
-            perc_material:  i.perc_material,
+            ...(!COMERCIAL && { perc_material: i.perc_material }),
         }))
     };
 

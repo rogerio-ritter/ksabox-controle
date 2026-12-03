@@ -14,17 +14,17 @@ if (session_status() === PHP_SESSION_NONE) {
  * Exige que o usuário esteja logado.
  * Redireciona para login.php caso contrário.
  */
-function requireLogin(): void {
+function requireLogin(bool $permitirComercial = false): void {
     if (!validarSessaoUsuario()) {
         header('Location: ' . APP_URL . '/login.php');
         exit;
     }
-    if (isComercial()) {
+    if (isComercial() && !$permitirComercial) {
         if (str_ends_with($_SERVER['SCRIPT_FILENAME'] ?? '', 'api.php')
             || str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json')) {
             http_response_code(403);
             header('Content-Type: application/json; charset=utf-8');
-            echo json_encode(['success' => false, 'message' => 'Use a área de orçamento comercial.']);
+            echo json_encode(['success' => false, 'message' => 'Você não tem permissão para acessar esta área.']);
             exit;
         }
         header('Location: ' . urlInicioUsuario());
@@ -50,24 +50,24 @@ function isComercial(): bool {
 }
 
 function urlInicioUsuario(): string {
-    return APP_URL . (isComercial() ? '/orcamento-comercial/' : '/dashboard.php');
+    return APP_URL . '/dashboard.php';
 }
 
-/** Área de pré-orçamento compartilhada pela equipe comercial e administradores. */
-function requireComercial(bool $json = false): int {
+/** Área interna de pré-orçamento disponível para administradores. */
+function requirePreOrcamentoInterno(bool $json = false): int {
     $autenticado = validarSessaoUsuario();
-    if ($autenticado && (isComercial() || isAdmin())) return (int) $_SESSION['user']['id'];
+    if ($autenticado && isAdmin()) return (int) $_SESSION['user']['id'];
     if ($json) {
         http_response_code($autenticado ? 403 : 401);
         header('Content-Type: application/json; charset=utf-8');
-        echo json_encode(['success' => false, 'message' => 'Entre com um usuário comercial ou administrador para continuar.']);
+        echo json_encode(['success' => false, 'message' => 'Entre com um usuário administrador para continuar.']);
         exit;
     }
     if ($autenticado) {
         http_response_code(403);
-        exit('Esta área é restrita aos usuários comerciais e administradores.');
+        exit('Esta área é restrita aos administradores.');
     }
-    header('Location: ' . APP_URL . '/orcamento-comercial/login.php');
+    header('Location: ' . APP_URL . '/login.php');
     exit;
 }
 
@@ -75,12 +75,12 @@ function requireComercial(bool $json = false): int {
  * Tenta autenticar o usuário com email e senha.
  * Retorna array com dados do usuário ou false em caso de falha.
  */
-function login(string $email, string $senha, ?string $perfil = null): array|false {
+function login(string $email, string $senha): array|false {
     $stmt = db()->prepare("SELECT id, nome, email, senha, tema, tipo FROM usuarios WHERE email = ? AND ativo = 1 LIMIT 1");
     $stmt->execute([trim($email)]);
     $user = $stmt->fetch();
 
-    if ($user && password_verify($senha, $user['senha']) && ($perfil === null || $user['tipo'] === $perfil)) {
+    if ($user && password_verify($senha, $user['senha'])) {
         unset($user['senha']);
         $_SESSION['user'] = $user;
         session_regenerate_id(true);

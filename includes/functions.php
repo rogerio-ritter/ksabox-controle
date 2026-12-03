@@ -88,6 +88,13 @@ function parseMoney(string $value): float {
 }
 
 /**
+ * Condição de acesso para consultas que usam o alias o em orcamentos.
+ */
+function filtroAutorOrcamento(): string {
+    return isComercial() ? ' AND o.usuario_id = ' . (int)currentUser()['id'] : '';
+}
+
+/**
  * Gera número sequencial de orçamento: ORC-YYYYMMDD-NNN
  */
 function gerarNumeroOrcamento(): string {

@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../includes/functions.php';
-requireLogin();
+requireLogin(permitirComercial: true);
 
 $method = $_SERVER['REQUEST_METHOD'];
 $input  = getInput();
@@ -69,6 +69,9 @@ if ($method === 'POST') {
 }
 
 if ($method === 'DELETE') {
+    if (isComercial()) {
+        jsonResponse(['success' => false, 'message' => 'O perfil comercial não pode excluir clientes.'], 403);
+    }
     if (!$id) jsonResponse(['success' => false, 'message' => 'ID inválido.'], 400);
     try {
         db()->prepare("DELETE FROM clientes WHERE id = ?")->execute([$id]);

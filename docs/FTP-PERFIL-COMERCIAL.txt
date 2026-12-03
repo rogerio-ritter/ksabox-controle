@@ -1,0 +1,41 @@
+KSABOX — PERFIL COMERCIAL E AUTORIA DOS ORÇAMENTOS
+
+Arquivos para transferência após a validação local e a preparação da migração
+
+  login.php
+  dashboard.php
+  includes/auth.php
+  includes/functions.php
+  layout/header.php
+  layout/sidebar.php
+  cadastros/clientes/api.php
+  cadastros/clientes/index.php
+  cadastros/produtos/api.php
+  cadastros/produtos/index.php
+  cadastros/usuarios/api.php
+  cadastros/usuarios/index.php
+  comercial/orcamentos/api.php
+  comercial/orcamentos/form.php
+  comercial/orcamentos/index.php
+  comercial/orcamentos/pdf.php
+  comercial/orcamentos/visualizar.php
+  orcamento-comercial/api.php
+  orcamento-comercial/cadastros.php
+  orcamento-comercial/index.php
+  orcamento-comercial/login.php
+  orcamento-comercial/orcamentos.php
+  orcamento-comercial/pdf.php
+  relatorios/tabela_precos/export.php
+  relatorios/tabela_precos/index.php
+
+Banco de dados
+
+A migração incremental para a hospedagem está pendente de autorização.
+Ela deverá criar o telefone opcional dos usuários, a opção de disponibilidade
+comercial e o tipo de produto (Material ou Serviço), além do vínculo de autoria
+dos orçamentos. Os orçamentos existentes não possuem autor registrado. Os
+produtos começam desmarcados e os registros atuais recebem o tipo Material.
+
+A atualização dos arquivos depende das novas colunas. Guarde esta lista para
+a publicação após a validação local. setup.php descreve instalações novas.
+Para uma instalação existente, use a migração incremental quando for preparada.

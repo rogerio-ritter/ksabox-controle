@@ -1,5 +1,5 @@
 <?php
 
 require_once __DIR__ . '/../includes/auth.php';
-$usuarioComercial = requireComercial();
+$usuarioComercial = requirePreOrcamentoInterno();
 require __DIR__ . '/../orcamento/pdf.php';

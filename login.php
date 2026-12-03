@@ -4,7 +4,6 @@
  */
 
 require_once __DIR__ . '/includes/auth.php';
-$loginComercial = $loginComercial ?? false;
 
 // Já logado? Redirecionar para dashboard
 if (isLoggedIn()) {
@@ -21,7 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (empty($email) || empty($senha)) {
         $erro = 'Preencha o e-mail e a senha.';
     } else {
-        $user = login($email, $senha, $loginComercial ? 'comercial' : null);
+        $user = login($email, $senha);
         if ($user) {
             header('Location: ' . urlInicioUsuario());
             exit;
@@ -55,7 +54,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <!-- <i class="fas fa-box-open text-blue-600 text-3xl"></i> -->
             </div>
             <h1 class="text-2xl font-bold text-gray-800">Ksabox</h1>
-            <p class="text-gray-500 text-sm mt-1"><?= $loginComercial ? 'Orçamento comercial' : 'Sistema de Gestão' ?></p>
+            <p class="text-gray-500 text-sm mt-1">Sistema de Gestão</p>
         </div>
 
         <!-- Erro -->

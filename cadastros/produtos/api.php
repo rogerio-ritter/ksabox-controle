@@ -56,15 +56,20 @@ if ($method === 'POST') {
     if (!$categoria_id) jsonResponse(['success' => false, 'message' => 'Categoria é obrigatória.'], 422);
     if (!$unidade_sigla) jsonResponse(['success' => false, 'message' => 'Unidade é obrigatória.'], 422);
 
-    $fields = [$nome, $categoria_id, $unidade_sigla, $fornecedor_id, $referencia ?: null, $descricao ?: null, $especificacoes ?: null, $ativo];
+    $tipoProduto = $input['tipo_produto'] ?? null;
+    if ($tipoProduto !== null && !in_array($tipoProduto, ['material', 'servico'], true)) {
+        jsonResponse(['success' => false, 'message' => 'Selecione Material ou Serviço no tipo de produto.'], 422);
+    }
+    $disponivelComercial = (int)!empty($input['disponivel_comercial']);
+    $fields = [$nome, $categoria_id, $unidade_sigla, $fornecedor_id, $referencia ?: null, $descricao ?: null, $especificacoes ?: null, $ativo, $disponivelComercial];
 
     if ($id) {
-        $stmt = db()->prepare("UPDATE produtos SET nome=?,categoria_id=?,unidade_sigla=?,fornecedor_id=?,referencia=?,descricao=?,especificacoes=?,ativo=? WHERE id=?");
-        $stmt->execute([...$fields, $id]);
+        $stmt = db()->prepare("UPDATE produtos SET nome=?,categoria_id=?,unidade_sigla=?,fornecedor_id=?,referencia=?,descricao=?,especificacoes=?,ativo=?,disponivel_comercial=?,tipo_produto=COALESCE(?,tipo_produto) WHERE id=?");
+        $stmt->execute([...$fields, $tipoProduto, $id]);
         jsonResponse(['success' => true, 'message' => 'Produto atualizado com sucesso.']);
     } else {
-        $stmt = db()->prepare("INSERT INTO produtos (nome,categoria_id,unidade_sigla,fornecedor_id,referencia,descricao,especificacoes,ativo) VALUES (?,?,?,?,?,?,?,?)");
-        $stmt->execute($fields);
+        $stmt = db()->prepare("INSERT INTO produtos (nome,categoria_id,unidade_sigla,fornecedor_id,referencia,descricao,especificacoes,ativo,disponivel_comercial,tipo_produto) VALUES (?,?,?,?,?,?,?,?,?,?)");
+        $stmt->execute([...$fields, $tipoProduto ?? 'material']);
         $newId = db()->lastInsertId();
         // Cria registro de estoque zerado
         $stmt2 = db()->prepare("INSERT IGNORE INTO estoque (produto_id, quantidade) VALUES (?, 0)");

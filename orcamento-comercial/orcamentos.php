@@ -1,7 +1,7 @@
 <?php
 
 require_once __DIR__ . '/../orcamento/propostas.php';
-$usuario = requireComercial();
+$usuario = requirePreOrcamentoInterno();
 header('Cache-Control: no-store');
 
 $registros = [];

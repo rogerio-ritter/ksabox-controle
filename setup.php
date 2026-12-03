@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS `usuarios` (
     id INT AUTO_INCREMENT PRIMARY KEY,
     nome VARCHAR(100) NOT NULL,
     email VARCHAR(100) UNIQUE NOT NULL,
+    telefone VARCHAR(30) NULL,
     senha VARCHAR(255) NOT NULL COMMENT 'password_hash()',
     tipo ENUM('administrador','colaborador','comercial') NOT NULL DEFAULT 'administrador',
     tema ENUM('claro','escuro') DEFAULT 'claro',
@@ -136,6 +137,8 @@ CREATE TABLE IF NOT EXISTS `produtos` (
     referencia VARCHAR(50) NULL,
     descricao TEXT NULL,
     especificacoes TEXT NULL,
+    tipo_produto ENUM('material','servico') NOT NULL DEFAULT 'material',
+    disponivel_comercial TINYINT(1) NOT NULL DEFAULT 0,
     ativo TINYINT(1) DEFAULT 1,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -266,6 +269,7 @@ CREATE TABLE IF NOT EXISTS `orcamentos` (
     numero VARCHAR(20) UNIQUE NOT NULL COMMENT 'Auto-gerado: ORC-YYYYMMDD-001',
     cliente_id INT NOT NULL,
     tabela_preco_id INT NOT NULL,
+    usuario_id INT NULL,
     data_criacao DATE NOT NULL,
     validade DATE NOT NULL,
     status ENUM('Rascunho','Enviado','Aprovado','Rejeitado','Cancelado') DEFAULT 'Rascunho',
@@ -286,6 +290,7 @@ CREATE TABLE IF NOT EXISTS `orcamentos` (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE RESTRICT,
     FOREIGN KEY (tabela_preco_id) REFERENCES tabela_precos(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_orcamentos_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE RESTRICT,
     INDEX idx_status (status),
     INDEX idx_data_criacao (data_criacao)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci

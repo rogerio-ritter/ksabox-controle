@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__.'/../orcamento/catalogo.php';
 require_once __DIR__.'/../includes/auth.php';
-requireComercial();
+requirePreOrcamentoInterno();
 header('Cache-Control: no-store');
 $erro=false; $registros=[]; $porPagina=25;
 $pagina=filter_input(INPUT_GET,'pagina',FILTER_VALIDATE_INT,['options'=>['min_range'=>1]])?:1;

@@ -9,8 +9,9 @@
  */
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../includes/functions.php';
-requireLogin();
+requireLogin(permitirComercial: true);
 
+$comercial = isComercial();
 $format   = trim($_GET['format']   ?? 'json');
 $q        = '%' . trim($_GET['q']        ?? '') . '%';
 $cat      = (int)($_GET['cat']      ?? 0);
@@ -24,16 +25,18 @@ $tabelas = db()->query(
 )->fetchAll();
 
 /* ── Produtos com formação de preço ─────────────────────────── */
+$camposInternos = $comercial ? '' : ', fp.perc_margem_liquida, fp.perc_material, fp.perc_servico, cp.valor_unitario AS custo_unitario';
+$joinCusto = $comercial ? '' : 'LEFT JOIN custo_produtos cp ON cp.produto_id = fp.produto_id';
+$filtroProduto = $comercial ? 'AND p.disponivel_comercial = 1' : '';
 $sql = "
     SELECT fp.produto_id, p.nome AS produto_nome, p.unidade_sigla,
            c.nome AS categoria_nome,
-           fp.valor_venda, fp.perc_margem_liquida, fp.perc_material, fp.perc_servico,
-           cp.valor_unitario AS custo_unitario
+           fp.valor_venda $camposInternos
     FROM formacao_precos fp
     JOIN produtos p         ON p.id  = fp.produto_id
     LEFT JOIN categorias c  ON c.id  = p.categoria_id
-    LEFT JOIN custo_produtos cp ON cp.produto_id = fp.produto_id
-    WHERE p.ativo = 1
+    $joinCusto
+    WHERE p.ativo = 1 $filtroProduto
       AND (p.nome LIKE ? OR c.nome LIKE ?)
 ";
 $params = [$q, $q];
@@ -54,6 +57,7 @@ foreach ($produtos as &$p) {
     foreach ($tabelas as $t) {
         $p['precos'][$t['id']] = round((float)$p['valor_venda'] * (float)$t['multiplicador'], 2);
     }
+    if ($comercial) unset($p['valor_venda']);
 }
 unset($p);
 
@@ -67,9 +71,17 @@ if ($tabelaId) {
 
 /* ── JSON ───────────────────────────────────────────────────── */
 if ($format === 'json') {
+    $filtroCategoria = $comercial ? "
+        AND EXISTS (
+            SELECT 1 FROM produtos p JOIN formacao_precos fp ON fp.produto_id = p.id
+            WHERE p.categoria_id = c.id AND p.ativo = 1 AND p.disponivel_comercial = 1
+        )" : '';
     $categorias = db()->query(
-        "SELECT id, nome FROM categorias WHERE ativo=1 ORDER BY nome"
+        "SELECT c.id, c.nome FROM categorias c WHERE c.ativo=1 $filtroCategoria ORDER BY c.nome"
     )->fetchAll();
+    if ($comercial) {
+        $tabelas = array_map(static fn($tabela) => ['id' => $tabela['id'], 'nome' => $tabela['nome']], $tabelas);
+    }
 
     jsonResponse([
         'success'    => true,
@@ -115,7 +127,7 @@ if ($format === 'xls') {
 /* ── PDF ────────────────────────────────────────────────────── */
 if ($format === 'pdf') {
     $catNome = '';
-    if ($cat) {
+    if ($cat && (!$comercial || $produtos)) {
         $st = db()->prepare("SELECT nome FROM categorias WHERE id=?");
         $st->execute([$cat]);
         $catNome = $st->fetchColumn() ?: '';

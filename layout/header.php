@@ -80,14 +80,16 @@ $user = $_SESSION['user'] ?? [];
                     <?php if (($user['tipo'] ?? '') === 'administrador'): ?>
                     <span class="hidden sm:inline text-xs bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300 px-1.5 py-0.5 rounded font-medium">Admin</span>
                     <?php else: ?>
-                    <span class="hidden sm:inline text-xs bg-sky-100 text-sky-700 dark:bg-sky-900 dark:text-sky-300 px-1.5 py-0.5 rounded font-medium">Colaborador</span>
+                    <span class="hidden sm:inline text-xs bg-sky-100 text-sky-700 dark:bg-sky-900 dark:text-sky-300 px-1.5 py-0.5 rounded font-medium"><?= isComercial() ? 'Comercial' : 'Colaborador' ?></span>
                     <?php endif; ?>
                     <i class="fas fa-chevron-down text-xs"></i>
                 </button>
                 <div id="user-dropdown" class="hidden absolute right-0 mt-2 w-48 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 py-1 text-sm z-50">
+                    <?php if (!isComercial()): ?>
                     <a href="<?= APP_URL ?>/configuracoes/perfil/index.php" class="flex items-center gap-2 px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700">
                         <i class="fas fa-user-cog w-4"></i> Meu Perfil
                     </a>
+                    <?php endif; ?>
                     <hr class="my-1 border-gray-200 dark:border-gray-700">
                     <a href="<?= APP_URL ?>/logout.php" class="flex items-center gap-2 px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 text-red-600 dark:text-red-400">
                         <i class="fas fa-sign-out-alt w-4"></i> Sair

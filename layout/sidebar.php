@@ -28,7 +28,7 @@ function sidebarLink(string $href, string $icon, string $label, string $currentU
       <!--  <span class="text-white font-bold text-xl tracking-wide">
             <i class="fas fa-box-open text-blue-400 mr-2"></i>Ksabox
         </span> -->
-        <a href="<?= APP_URL ?>./dashboard.php" >
+        <a href="<?= APP_URL ?>/dashboard.php" >
             <img width="310" height='81'  src="<?= APP_URL; ?>/assets/img/logo.png" /> 
         </a>
     </div>
@@ -40,14 +40,19 @@ function sidebarLink(string $href, string $icon, string $label, string $currentU
 
         <!-- CADASTROS -->
         <p class="px-3 pt-4 pb-1 text-xs font-semibold text-gray-500 uppercase tracking-wider">Cadastros</p>
+        <?php if (!isComercial()): ?>
         <?= sidebarLink(APP_URL . '/cadastros/categorias/index.php',   'fas fa-tags',          'Categorias',      $currentUrl) ?>
         <?= sidebarLink(APP_URL . '/cadastros/unidades/index.php',     'fas fa-ruler',         'Unidades',        $currentUrl) ?>
         <?= sidebarLink(APP_URL . '/cadastros/fornecedores/index.php', 'fas fa-truck',         'Fornecedores',    $currentUrl) ?>
+        <?php endif; ?>
         <?= sidebarLink(APP_URL . '/cadastros/clientes/index.php',     'fas fa-users',         'Clientes',        $currentUrl) ?>
+        <?php if (!isComercial()): ?>
         <?= sidebarLink(APP_URL . '/cadastros/tabela_precos/index.php','fas fa-percent',       'Tabelas de Preço',$currentUrl) ?>
         <?= sidebarLink(APP_URL . '/cadastros/produtos/index.php',     'fas fa-boxes',         'Produtos',        $currentUrl) ?>
         <?php if (isAdmin()): ?>
         <?= sidebarLink(APP_URL . '/cadastros/usuarios/index.php',     'fas fa-user-shield',   'Usuários',        $currentUrl) ?>
+        <?php endif; ?>
+
         <?php endif; ?>
 
         <!-- COMERCIAL -->
@@ -58,6 +63,7 @@ function sidebarLink(string $href, string $icon, string $label, string $currentU
         <?php endif; ?>
         <?= sidebarLink(APP_URL . '/comercial/orcamentos/index.php',      'fas fa-file-invoice', 'Orçamentos',       $currentUrl) ?>
 
+        <?php if (!isComercial()): ?>
         <!-- PRÉ-ORÇAMENTO -->
         <p class="px-3 pt-4 pb-1 text-xs font-semibold text-gray-500 uppercase tracking-wider">Pré-orçamento</p>
         <?php if (isAdmin()): ?>
@@ -76,17 +82,23 @@ function sidebarLink(string $href, string $icon, string $label, string $currentU
         <?= sidebarLink(APP_URL . '/estoque/saida/index.php',    'fas fa-arrow-up',   'Saída',         $currentUrl) ?>
         <?= sidebarLink(APP_URL . '/estoque/relatorio/index.php','fas fa-warehouse',  'Saldo Estoque', $currentUrl) ?>
 
+        <?php endif; ?>
+
         <!-- RELATÓRIOS -->
+        <?php if (!isComercial()): ?>
         <p class="px-3 pt-4 pb-1 text-xs font-semibold text-gray-500 uppercase tracking-wider">Relatórios</p>
         <?= sidebarLink(APP_URL . '/relatorios/estoque/index.php',       'fas fa-cubes',      'Estoque',        $currentUrl) ?>
         <?= sidebarLink(APP_URL . '/relatorios/movimentacao/index.php',  'fas fa-exchange-alt','Movimentação',  $currentUrl) ?>
+        <?php endif; ?>
         <?= sidebarLink(APP_URL . '/relatorios/tabela_precos/index.php', 'fas fa-list-alt',   'Tabela de Preços',$currentUrl) ?>
 
+        <?php if (!isComercial()): ?>
         <!-- CONFIGURAÇÕES -->
         <p class="px-3 pt-4 pb-1 text-xs font-semibold text-gray-500 uppercase tracking-wider">Configurações</p>
         <?= sidebarLink(APP_URL . '/configuracoes/empresa/index.php', 'fas fa-building', 'Empresa', $currentUrl) ?>
         <?= sidebarLink(APP_URL . '/configuracoes/perfil/index.php',  'fas fa-user-cog', 'Meu Perfil', $currentUrl) ?>
 
+        <?php endif; ?>
     </nav>
 
     <div class="px-3 py-3 border-t border-gray-800 text-xs text-gray-600 text-center">
