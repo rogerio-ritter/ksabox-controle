@@ -1,6 +1,6 @@
 KSABOX — PERFIL COMERCIAL E AUTORIA DOS ORÇAMENTOS
 
-Arquivos para transferência após a validação local e a preparação da migração
+Arquivos para transferência (25)
 
   login.php
   dashboard.php
@@ -28,14 +28,27 @@ Arquivos para transferência após a validação local e a preparação da migra
   relatorios/tabela_precos/export.php
   relatorios/tabela_precos/index.php
 
-Banco de dados
+Publicação na hospedagem
 
-A migração incremental para a hospedagem está pendente de autorização.
-Ela deverá criar o telefone opcional dos usuários, a opção de disponibilidade
-comercial e o tipo de produto (Material ou Serviço), além do vínculo de autoria
-dos orçamentos. Os orçamentos existentes não possuem autor registrado. Os
-produtos começam desmarcados e os registros atuais recebem o tipo Material.
+Este pacote é incremental. Aplique sobre a versão anterior com o catálogo
+dinâmico e os perfis do pré-orçamento já instalados.
 
-A atualização dos arquivos depende das novas colunas. Guarde esta lista para
-a publicação após a validação local. setup.php descreve instalações novas.
-Para uma instalação existente, use a migração incremental quando for preparada.
+1. Reserve uma janela de manutenção e faça backup do banco da hospedagem e
+   dos arquivos que serão substituídos.
+2. No phpMyAdmin, selecione o banco da aplicação e importe
+   atualizar-perfil-comercial.sql. O SQL fica na raiz do ZIP, fora de publicar/.
+   Ele adiciona as colunas e a chave de autoria, preserva os dados existentes
+   e pode ser importado novamente se houver uma interrupção. Os orçamentos
+   anteriores ficam sem autor atribuído. Os produtos existentes começam
+   desmarcados e classificados como Material.
+3. Envie somente o conteúdo de publicar/ à raiz da aplicação por FTP, com
+   as mesmas pastas. O ZIP também contém esta lista e o manifesto SHA-256.
+4. Como administrador, marque os produtos a liberar com Disponível para
+   o comercial, confirme o tipo Material ou Serviço e informe os telefones
+   dos usuários quando necessário.
+5. Entre com um usuário Comercial e confira a listagem e a edição de clientes.
+   Crie um orçamento com um material e um serviço, consulte a autoria no PDF
+   e verifique se o relatório mostra os preços dos produtos liberados.
+
+Use o banco e o .env da hospedagem. O pacote não inclui setup.php, dados locais,
+dependências, backups nem a configuração do servidor.
